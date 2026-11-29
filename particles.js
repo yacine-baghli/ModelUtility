@@ -713,6 +713,8 @@
 
   /* ───────────── particles ───────────── */
   const P = new Float32Array(3 * N), V = new Float32Array(3 * N), S = new Float32Array(2 * N), DEL = new Float32Array(N);
+  const PT = new Float32Array(3 * N);   // each particle's target on the previous frame
+  let fed = false, lag = 0;
   let ST = [], how = null, M = N;
 
   function build(img) {
@@ -744,7 +746,7 @@
     // a hand-over starts as a section comes up from the bottom and ends before its heading reaches the middle
     const m = scrollY + H * .5, h = H * .25;
     const B = [rects.film, rects.vision, rects.problem, rects.how, rects.worlds, rects.who, rects.close].map(r => r ? r.y - H * .15 : 1e9);
-    B[0] = Math.max(B[0] + H * .15, H * .5 + h + 1);
+    B[0] = Math.max(B[0] + H * .4, H * .5 + h + 1);   // the logo holds together until it nears the top, as the film arrives
     let q = 0;
     for (let s = 0; s < B.length; s++) {
       if (m >= B[s] + h) q = s + 1;
@@ -776,6 +778,7 @@
     const push = lerp(A.push, B.push, w) * 7 * CFG.motion, bulge = Math.sin(Math.PI * w) * .16, intro = smooth(T / .9);
     const R = small ? 0 : 115, R2 = R * R, hw = W / 2, hh = H / 2, ndx = 2 / W, ndy = 2 / H, ink = CFG.intensity * intro;
 
+    let lagSum = 0;
     for (let j = 0; j < M; j++) {
       A.at(A.map[j], oA);
       if (w > .001) {
@@ -785,6 +788,10 @@
       }
       const j3 = 3 * j, j2 = 2 * j, fl = oA[7];
       let px = P[j3], py = P[j3 + 1], pz = P[j3 + 2], vx = V[j3], vy = V[j3 + 1], vz = V[j3 + 2];
+      // a particle moves with its target (scrolling, hand-overs, paths), so it is never late;
+      // the springs only bring it back after the cursor, and gather the logo at the start
+      if (fed) { px += oA[0] - PT[j3]; py += oA[1] - PT[j3 + 1]; pz += oA[2] - PT[j3 + 2]; }
+      PT[j3] = oA[0]; PT[j3 + 1] = oA[1]; PT[j3 + 2] = oA[2];
       const ramp = smooth((T - DEL[j]) / 1.1), K = 28 * (1 + .35 * RN[j2]) * (1 + 2.2 * fl) * ramp, Cd = 2 * Math.sqrt(K) * .78;
       let ax = (oA[0] - px) * K - vx * Cd, ay = (oA[1] - py) * K - vy * Cd, az = (oA[2] - pz) * K - vz * Cd;
       if (mIn && R) {
@@ -796,6 +803,7 @@
       }
       vx += ax * dt; vy += ay * dt; vz += az * dt; px += vx * dt; py += vy * dt; pz += vz * dt;
       P[j3] = px; P[j3 + 1] = py; P[j3 + 2] = pz; V[j3] = vx; V[j3 + 1] = vy; V[j3 + 2] = vz;
+      lagSum += Math.abs(oA[0] - px) + Math.abs(oA[1] - py);
       const sc = D / Math.max(D - pz, .5), sx = hw + px * sc * unit, sy = hh - py * sc * unit;
       S[j2] = sx; S[j2 + 1] = sy;
       let al = oA[3] * ink;
@@ -813,6 +821,7 @@
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, OUT.subarray(0, 6 * M));
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.POINTS, 0, M);
+    fed = true; lag = lagSum / M;
     ms += (performance.now() - t0 - ms) * .05;
   }
 
@@ -841,7 +850,7 @@
       el.addEventListener('pointerleave', () => { if (hover[key] === k) hover[key] = -1; });
     });
     bind('.trio li', 'problem'); bind('.pipe li', 'how'); bind('.panel', 'worlds'); bind('.who', 'who');
-    window.__muField = { stats: () => ({ particles: N, drawn: M, msPerFrame: +ms.toFixed(2), stage: +stageCoord().toFixed(2), frames }) };
+    window.__muField = { stats: () => ({ particles: N, drawn: M, msPerFrame: +ms.toFixed(2), stage: +stageCoord().toFixed(2), frames, lagPx: +(lag * unit).toFixed(1) }) };
     start();
   });
 })();
