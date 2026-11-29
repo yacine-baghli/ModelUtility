@@ -1,5 +1,5 @@
 /* Model Utility: one field of particles behind the page.
-   It opens as the μ of the logo, turns into the training environments each section talks about while the
+   It opens as the Mμ logo, turns into the training environments each section talks about while the
    page is read, and closes on the μ again. Plain WebGL, no library, nothing extra to download.
    Everything it draws is an illustration of the idea, not output from Model Utility's software. */
 (() => {
@@ -117,22 +117,24 @@
     o[3] = a * (.55 + .45 * RN[2 * i]); o[4] = 0; o[5] = 0; o[6] = 1.4; o[7] = 0;
   }
 
-  /* ───────────── the μ of the logo, sampled from the logo file itself ───────────── */
-  let LOGO = null, LOGO_AR = .55, LOGO_FILL = .3;   // points (height 1), width over height, share of the box inked
+  /* ───────────── the logo, sampled from the logo file itself: all of it (Mμ) for the opening, the μ alone for the end ─────────────
+     each: { pts (height 1, centred), aspect (width over height), fill (share of the box that is inked) } */
+  let LOGO_ALL = { pts: null, aspect: 1.6, fill: .3 }, LOGO_MU = { pts: null, aspect: .55, fill: .3 };
   function loadLogo(done) {
     const img = new Image();
     img.onload = () => done(img);
     img.src = logoSrc;
   }
-  function logoPoints(img, n) {
+  function logoPoints(img, n, muOnly) {
     const w = 320, h = Math.round(w * img.naturalHeight / img.naturalWidth);
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h);
     const d = g.getImageData(0, 0, w, h).data, col = new Uint16Array(w);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 128) col[x]++;
-    // the file reads "Mμ": keep what lies right of the widest empty gap in the middle, the μ
+    // the file reads "Mμ": the μ is what lies right of the widest empty gap in the middle
     let split = Math.round(w * .6), best = 0;
     for (let x = Math.round(w * .3), run = 0; x < Math.round(w * .8); x++) { run = col[x] ? 0 : run + 1; if (run > best) { best = run; split = x; } }
+    if (!muOnly) split = -1;
     const px = []; let x0 = w, x1 = 0, y0 = h, y1 = 0;
     for (let y = 0; y < h; y++) for (let x = split + 1; x < w; x++) if (d[(y * w + x) * 4 + 3] > 128) {
       px.push(x, y); if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
@@ -147,16 +149,16 @@
     }
     return { pts, aspect: bw / bh, fill: m / (bw * bh) };
   }
-  /* where the μ sits: beside the headline in the opening, under the pilot text at the end (page pixels; h is its height) */
+  /* where the logo sits: Mμ beside the headline in the opening, μ under the pilot text at the end (page pixels; h is its height) */
   function heroSpot(o) {
     const h1 = rects.h1, cta = rects.cta;
     if (!h1 || !cta) { o.h = H * .4; o.cx = W * .75; o.cy = H * .45; return; }
     if (W >= 900) {
-      o.h = clamp(W * .24, 240, 400);
-      o.cx = cta.x + cta.w - o.h * LOGO_AR * .5 - W * .05;
+      const w = clamp(W * .3, 280, 500);
+      o.h = w / LOGO_ALL.aspect; o.cx = cta.x + cta.w - w * .5 + Math.min(W * .035, 60);
       o.cy = (h1.y + h1.h * .36 + cta.y) / 2;
     } else {
-      o.h = Math.min(W * .8, 360); o.cx = W / 2; o.cy = h1.y + h1.h * .5;
+      o.h = Math.min(W * .84, 520) / LOGO_ALL.aspect; o.cx = W / 2; o.cy = h1.y + h1.h * .5;
     }
   }
   function contactSpot(o) {
@@ -169,19 +171,19 @@
       o.h = Math.min(W * .7, 320); o.cx = W / 2; o.cy = h2.y + h2.h * .5;
     } else { o.h = H * .4; o.cx = W / 2; o.cy = document.documentElement.scrollHeight - H / 2; }
   }
-  function logoStage(spotFn, push) {
+  function logoStage(spotFn, L, push, radius) {
     const f = frame(), spot = { cx: 0, cy: 0, h: 1 }, spark = new Uint8Array(N);
     // as many particles as the μ's inked area needs to look as dense everywhere; the rest drift around it
     spotFn(spot);
-    const nLogo = Math.round(clamp(LOGO_FILL * LOGO_AR * spot.h * spot.h / 5, N * .3, N * .88));
+    const nLogo = Math.round(clamp(L.fill * L.aspect * spot.h * spot.h / 5, N * .3, N * .88)), P3 = L.pts;
     for (let i = 0; i < nLogo; i++) spark[i] = rnd() < .045 ? 1 : 0;
     return {
-      push,
+      push, radius,
       prep() { spotFn(spot); setFrame(f, X(spot.cx), Y(spot.cy - scrollY), spot.h / unit, PX * .32, -PY * .22); },
       at(i, o) {
         if (i >= nLogo) return dust(i, o, .12);
         const i3 = 3 * i, b = .004 * Math.sin(T * 1.1 + i * .37);
-        place(o, LOGO[i3] + b, LOGO[i3 + 1] + b * .7, LOGO[i3 + 2], f);
+        place(o, P3[i3] + b, P3[i3 + 1] + b * .7, P3[i3 + 2], f);
         const s = spark[i];
         o[3] = s ? .45 + .3 * Math.sin(T * 2 + i) : .6; o[4] = s ? .95 : 0; o[5] = 0; o[6] = s ? 2.3 : 2; o[7] = 0;
       },
@@ -667,7 +669,7 @@
     hero.prepend(c);
     loadLogo(img => {
       let L;
-      try { L = logoPoints(img, small ? 900 : 1500); LOGO_AR = L.aspect; } catch (e) { c.remove(); return; }   // a page opened from disk cannot read the logo's pixels
+      try { L = logoPoints(img, small ? 1200 : 2400, false); LOGO_ALL = L; } catch (e) { c.remove(); return; }   // a page opened from disk cannot read the logo's pixels
       const draw = () => {
         W = innerWidth; H = innerHeight; unit = H / 2; measure();
         const s = {}; heroSpot(s);
@@ -730,7 +732,7 @@
 
   function build(img) {
     resize();
-    const L = logoPoints(img, N); LOGO = L.pts; LOGO_AR = L.aspect; LOGO_FILL = L.fill;
+    LOGO_ALL = logoPoints(img, N, false); LOGO_MU = logoPoints(img, N, true);
     const order = Array.from({ length: N }, (_, i) => i).sort(() => rnd() - .5);
     for (let j = 0; j < N; j++) {
       RANK[j] = order[j]; RN[2 * j] = rnd(); RN[2 * j + 1] = rnd(); DEL[j] = .1 + rnd() * .9;
@@ -740,7 +742,7 @@
     }
     SC = buildScene(N); projectVideo();
     how = howStage();
-    ST = [logoStage(heroSpot, 1), ambient, visionStage(), problemStage(), how, worldsStage(), whoStage(), logoStage(contactSpot, .55)];
+    ST = [logoStage(heroSpot, LOGO_ALL, 1.5, 165), ambient, visionStage(), problemStage(), how, worldsStage(), whoStage(), logoStage(contactSpot, LOGO_MU, 1.2, 135)];
     // each formation hands out its points from left to right, so particles travel to nearby places between sections
     const o = new Float32Array(8), xs = new Float32Array(N), idx = new Int32Array(N);
     for (const st of ST) {
@@ -787,7 +789,7 @@
     A.prep(); if (w > .001) B.prep();
     how.highlight((w < .5 ? A : B) === how);
     const push = lerp(A.push, B.push, w) * 7 * CFG.motion, bulge = Math.sin(Math.PI * w) * .16, intro = smooth(T / .9);
-    const R = small ? 0 : 115, R2 = R * R, hw = W / 2, hh = H / 2, ndx = 2 / W, ndy = 2 / H, ink = CFG.intensity * intro;
+    const R = small ? 0 : lerp(A.radius || 115, B.radius || 115, w), R2 = R * R, hw = W / 2, hh = H / 2, ndx = 2 / W, ndy = 2 / H, ink = CFG.intensity * intro;
 
     let lagSum = 0;
     for (let j = 0; j < M; j++) {

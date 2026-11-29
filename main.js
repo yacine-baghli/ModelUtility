@@ -12,40 +12,39 @@
     film.addEventListener('play', () => { play.hidden = true; film.controls = true; });
   }
 
-  /* request a pilot: sent through Gmail to contact@modelutility.com by the script in tools/pilot-form.gs,
-     whose web app URL is the form's data-endpoint. Without one, or if sending fails, the visitor's email
-     app opens with the request written out, so nothing is lost. */
+  /* request a pilot: the form's data-endpoint emails each request to contact@modelutility.com
+     (FormSubmit's relay; tools/pilot-form.gs is a Gmail alternative). The visitor's email app is never opened. */
   const form = document.querySelector('.pilot-form');
   if (form) {
     const status = form.querySelector('.pilot-status'), button = form.querySelector('button[type="submit"]');
     const to = 'contact@modelutility.com';
-    const viaEmailApp = d => {
-      const subject = `Pilot request: ${d.company}`;
-      const body = [`Name: ${d.name}`, `Company: ${d.company}`, `Work email: ${d.email}`, '', d.more || ''].join('\n');
-      location.href = `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-    };
     form.addEventListener('submit', async e => {
       e.preventDefault();
       const d = Object.fromEntries(new FormData(form));
-      if (d.website) return;                               // the hidden field: only robots fill it in
+      if (d._honey) return;                                // the hidden field: only robots fill it in
       const endpoint = form.dataset.endpoint;
-      if (!endpoint) {
-        viaEmailApp(d);
-        status.textContent = `Your email app should now open with the request written out: press send there. If nothing opened, write to ${to}.`;
-        return;
-      }
+      if (!endpoint) { status.textContent = `Please write to ${to}.`; return; }
       status.textContent = 'Sending…';
       button.disabled = true;
       try {
-        // a plain form post, so the browser sends it without asking the script's server first
-        const r = await fetch(endpoint, { method: 'POST', body: new URLSearchParams(new FormData(form)) });
+        let r;
+        if (endpoint.includes('script.google.com')) {      // the Gmail script reads a plain form post
+          r = await fetch(endpoint, { method: 'POST', body: new URLSearchParams(new FormData(form)) });
+        } else {
+          r = await fetch(endpoint, {
+            method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({
+              Name: d.name, Company: d.company, 'Work email': d.email, 'Tell us more': d.more || '-',
+              _replyto: d.email, _subject: `Pilot request: ${d.company}`, _template: 'table', _captcha: 'false',
+            }),
+          });
+        }
         const answer = await r.json().catch(() => ({}));
-        if (!r.ok || answer.ok !== true) throw new Error(answer.error || String(r.status));
+        if (!r.ok || !(answer.ok === true || answer.success === true || answer.success === 'true')) throw new Error(answer.message || answer.error || String(r.status));
         form.reset();
         status.textContent = 'Thank you. Your request has reached us and we will be in touch soon.';
       } catch (err) {
-        viaEmailApp(d);
-        status.textContent = `That did not go through, so your email app should open with the request written out: press send there. Or write to ${to}.`;
+        status.textContent = `That did not go through. Please try again in a moment, or write to ${to}.`;
       } finally {
         button.disabled = false;
       }

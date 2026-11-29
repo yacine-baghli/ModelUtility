@@ -1,4 +1,5 @@
 /* Model Utility: the "Request a pilot" form, sent through Gmail to contact@modelutility.com.
+   An alternative to the FormSubmit relay the site uses now: set data-endpoint to this script's URL to switch.
 
    This runs in Google Apps Script, not on the website. To put it in place:
    1. Signed in to the Model Utility Google account, open https://script.google.com and make a new project.
@@ -13,7 +14,7 @@ const MAX_PER_HOUR = 40;                       // a ceiling, in case a robot fin
 
 function doPost(e) {
   const p = (e && e.parameter) || {};
-  if (p.website) return reply({ ok: true });  // the hidden field: only robots fill it in
+  if (p._honey || p.website) return reply({ ok: true });  // the hidden field: only robots fill it in
   const line = (v, n) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, n);
   const name = line(p.name, 120), company = line(p.company, 160), email = line(p.email, 200);
   const more = String(p.more || '').trim().slice(0, 5000);
