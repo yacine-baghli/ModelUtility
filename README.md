@@ -15,8 +15,20 @@ The Model Utility website: a static page, no build step.
   and writes the share card's page. After changing a drawing, run `node tools/build-art.mjs`. To refresh
   `media/og.png`, take a 1200 x 630 screenshot of `tools/og-card.html` (the command is in the script).
 
+`particles.js` draws the moving particles behind the page on one fixed canvas (plain WebGL, no library).
+They start as the Mu logo, sampled from `media/mu-logo.png`, become a formation for each section (paths to
+a goal for the vision, three clusters for the problem, the packing line of `tools/scene.mjs` for how it
+works, the raw scan beside the simulation, many environments for who it is for) and end as the logo again
+under the pilot form. Hovering the problem cards, the five steps, the figures or the two customer cards
+changes the formation. The particles fade behind text so it stays readable. Settings are at the top of the
+file (`density`, `intensity`, `motion`, colours), or set `data-density`, `data-intensity` or `data-motion`
+on the canvas. With "reduce motion" turned on, or without WebGL, the page shows a still, dotted logo
+instead. There are fewer particles on phones and slower machines, and stop when the tab is hidden. Everything
+they draw is an illustration (the footer says so), not output from our software.
+
 The "Request a pilot" form has no form service yet: `main.js` opens the visitor's email app with the
 request written out to contact@modelutility.com. To receive requests directly, set the form's
 `data-endpoint` to a service URL that accepts a POST (Formspree, for example); `main.js` then posts there.
 
-To preview, open `index.html` in a browser. The site is deployed on Vercel from this repository.
+To preview, serve the folder (`python -m http.server`) and open http://localhost:8000; opened straight from
+disk the page works but shows no particles, because the browser will not let the script read the logo file. The site is deployed on Vercel from this repository.
