@@ -1,6 +1,6 @@
 /* Model Utility: one field of particles behind the page.
-   It opens as the Mu logo, turns into the training environments each section talks about while the
-   page is read, and closes on the logo again. Plain WebGL, no library, nothing extra to download.
+   It opens as the μ of the logo, turns into the training environments each section talks about while the
+   page is read, and closes on the μ again. Plain WebGL, no library, nothing extra to download.
    Everything it draws is an illustration of the idea, not output from Model Utility's software. */
 (() => {
   'use strict';
@@ -117,8 +117,8 @@
     o[3] = a * (.55 + .45 * RN[2 * i]); o[4] = 0; o[5] = 0; o[6] = 1.4; o[7] = 0;
   }
 
-  /* ───────────── the Mu logo, sampled from the logo file itself ───────────── */
-  let LOGO = null;
+  /* ───────────── the μ of the logo, sampled from the logo file itself ───────────── */
+  let LOGO = null, LOGO_AR = .55, LOGO_FILL = .3;   // points (height 1), width over height, share of the box inked
   function loadLogo(done) {
     const img = new Image();
     img.onload = () => done(img);
@@ -128,47 +128,58 @@
     const w = 320, h = Math.round(w * img.naturalHeight / img.naturalWidth);
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h);
-    const d = g.getImageData(0, 0, w, h).data, px = [];
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 128) px.push(x, y);
-    const pts = new Float32Array(n * 3), m = px.length / 2;
+    const d = g.getImageData(0, 0, w, h).data, col = new Uint16Array(w);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 128) col[x]++;
+    // the file reads "Mμ": keep what lies right of the widest empty gap in the middle, the μ
+    let split = Math.round(w * .6), best = 0;
+    for (let x = Math.round(w * .3), run = 0; x < Math.round(w * .8); x++) { run = col[x] ? 0 : run + 1; if (run > best) { best = run; split = x; } }
+    const px = []; let x0 = w, x1 = 0, y0 = h, y1 = 0;
+    for (let y = 0; y < h; y++) for (let x = split + 1; x < w; x++) if (d[(y * w + x) * 4 + 3] > 128) {
+      px.push(x, y); if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    const bw = x1 - x0 + 1, bh = y1 - y0 + 1, cx = (x0 + x1 + 1) / 2, cy = (y0 + y1 + 1) / 2, m = px.length / 2;
+    const pts = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
       const p = 2 * Math.floor(rnd() * m);
-      pts[3 * i] = (px[p] + rnd()) / w - .5;
-      pts[3 * i + 1] = (h / 2 - px[p + 1] - rnd()) / w;
-      pts[3 * i + 2] = (rnd() - .5) * .05;
+      pts[3 * i] = (px[p] + rnd() - cx) / bh;
+      pts[3 * i + 1] = (cy - px[p + 1] - rnd()) / bh;
+      pts[3 * i + 2] = (rnd() - .5) * .06;
     }
-    return { pts, ratio: h / w };
+    return { pts, aspect: bw / bh, fill: m / (bw * bh) };
   }
-  /* where the logo sits: beside the headline in the opening, under the pilot text at the end (page pixels) */
+  /* where the μ sits: beside the headline in the opening, under the pilot text at the end (page pixels; h is its height) */
   function heroSpot(o) {
     const h1 = rects.h1, cta = rects.cta;
-    if (!h1 || !cta) { o.cx = W * .72; o.cy = H * .45; o.w = W * .3; return; }
+    if (!h1 || !cta) { o.h = H * .4; o.cx = W * .75; o.cy = H * .45; return; }
     if (W >= 900) {
-      o.w = clamp(W * .3, 280, 500);
-      o.cx = cta.x + cta.w - o.w * .5 + Math.min(W * .035, 60);
+      o.h = clamp(W * .24, 240, 400);
+      o.cx = cta.x + cta.w - o.h * LOGO_AR * .5 - W * .05;
       o.cy = (h1.y + h1.h * .36 + cta.y) / 2;
     } else {
-      o.w = Math.min(W * .84, 520); o.cx = W / 2; o.cy = h1.y + h1.h * .5;
+      o.h = Math.min(W * .8, 360); o.cx = W / 2; o.cy = h1.y + h1.h * .5;
     }
   }
   function contactSpot(o) {
     const intro = rects.intro, pilot = rects.pilot, h2 = rects.closeH;
     if (W >= 900 && intro && pilot) {
-      o.w = clamp(intro.w * .72, 200, 340);
+      o.h = clamp(intro.w * .5, 150, 250);
       const free = pilot.y + pilot.h - (intro.y + intro.h);
-      o.cx = intro.x + intro.w * .45; o.cy = intro.y + intro.h + clamp(free * .5, o.w * .4, 220);
+      o.cx = intro.x + intro.w * .4; o.cy = intro.y + intro.h + clamp(free * .5, o.h * .6, 230);
     } else if (h2) {
-      o.w = Math.min(W * .8, 420); o.cx = W / 2; o.cy = h2.y + h2.h * .5;
-    } else { o.w = W * .4; o.cx = W / 2; o.cy = document.documentElement.scrollHeight - H / 2; }
+      o.h = Math.min(W * .7, 320); o.cx = W / 2; o.cy = h2.y + h2.h * .5;
+    } else { o.h = H * .4; o.cx = W / 2; o.cy = document.documentElement.scrollHeight - H / 2; }
   }
   function logoStage(spotFn, push) {
-    const nLogo = N - Math.round(N * .12), f = frame(), spot = { cx: 0, cy: 0, w: 1 }, spark = new Uint8Array(N);
+    const f = frame(), spot = { cx: 0, cy: 0, h: 1 }, spark = new Uint8Array(N);
+    // as many particles as the μ's inked area needs to look as dense everywhere; the rest drift around it
+    spotFn(spot);
+    const nLogo = Math.round(clamp(LOGO_FILL * LOGO_AR * spot.h * spot.h / 5, N * .3, N * .88));
     for (let i = 0; i < nLogo; i++) spark[i] = rnd() < .045 ? 1 : 0;
     return {
       push,
-      prep() { spotFn(spot); setFrame(f, X(spot.cx), Y(spot.cy - scrollY), spot.w / unit, PX * .32, -PY * .22); },
+      prep() { spotFn(spot); setFrame(f, X(spot.cx), Y(spot.cy - scrollY), spot.h / unit, PX * .32, -PY * .22); },
       at(i, o) {
-        if (i >= nLogo) return dust(i, o, .15);
+        if (i >= nLogo) return dust(i, o, .12);
         const i3 = 3 * i, b = .004 * Math.sin(T * 1.1 + i * .37);
         place(o, LOGO[i3] + b, LOGO[i3 + 1] + b * .7, LOGO[i3 + 2], f);
         const s = spark[i];
@@ -656,16 +667,16 @@
     hero.prepend(c);
     loadLogo(img => {
       let L;
-      try { L = logoPoints(img, small ? 1200 : 2400); } catch (e) { c.remove(); return; }   // a page opened from disk cannot read the logo's pixels
+      try { L = logoPoints(img, small ? 900 : 1500); LOGO_AR = L.aspect; } catch (e) { c.remove(); return; }   // a page opened from disk cannot read the logo's pixels
       const draw = () => {
         W = innerWidth; H = innerHeight; unit = H / 2; measure();
         const s = {}; heroSpot(s);
-        const hr = rects.hero, pad = 8, w = s.w, h = w * L.ratio, d = Math.min(devicePixelRatio || 1, 2);
+        const hr = rects.hero, pad = 8, h = s.h, w = h * L.aspect, d = Math.min(devicePixelRatio || 1, 2);
         Object.assign(c.style, { left: (s.cx - w / 2 - pad - hr.x) + 'px', top: (s.cy - h / 2 - pad - hr.y) + 'px', width: (w + 2 * pad) + 'px', height: (h + 2 * pad) + 'px' });
         c.width = Math.round((w + 2 * pad) * d); c.height = Math.round((h + 2 * pad) * d);
         const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0);
         g.fillStyle = CFG.colors.ink; g.globalAlpha = (W >= 900 ? .5 : .16) * CFG.intensity;
-        for (let i = 0; i < L.pts.length; i += 3) { g.beginPath(); g.arc(pad + (L.pts[i] + .5) * w, pad + h / 2 - L.pts[i + 1] * w, .95, 0, 6.2832); g.fill(); }
+        for (let i = 0; i < L.pts.length; i += 3) { g.beginPath(); g.arc(pad + w / 2 + L.pts[i] * h, pad + h / 2 - L.pts[i + 1] * h, .95, 0, 6.2832); g.fill(); }
       };
       draw();
       let tm = 0; addEventListener('resize', () => { clearTimeout(tm); tm = setTimeout(draw, 150); });
@@ -719,7 +730,7 @@
 
   function build(img) {
     resize();
-    LOGO = logoPoints(img, N).pts;
+    const L = logoPoints(img, N); LOGO = L.pts; LOGO_AR = L.aspect; LOGO_FILL = L.fill;
     const order = Array.from({ length: N }, (_, i) => i).sort(() => rnd() - .5);
     for (let j = 0; j < N; j++) {
       RANK[j] = order[j]; RN[2 * j] = rnd(); RN[2 * j + 1] = rnd(); DEL[j] = .1 + rnd() * .9;

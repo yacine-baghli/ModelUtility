@@ -26,9 +26,11 @@ on the canvas. With "reduce motion" turned on, or without WebGL, the page shows 
 instead. There are fewer particles on phones and slower machines, and stop when the tab is hidden. Everything
 they draw is an illustration (the footer says so), not output from our software.
 
-The "Request a pilot" form has no form service yet: `main.js` opens the visitor's email app with the
-request written out to contact@modelutility.com. To receive requests directly, set the form's
-`data-endpoint` to a service URL that accepts a POST (Formspree, for example); `main.js` then posts there.
+The "Request a pilot" form sends each request through Gmail to contact@modelutility.com, using the small
+Google Apps Script in `tools/pilot-form.gs` (setup steps at the top of that file). The script's web app URL
+goes in the form's `data-endpoint` in `index.html`. The person's address is set as the reply-to, so "Reply"
+answers them. Without that URL, or if sending fails, `main.js` opens the visitor's email app with the
+request written out instead. A hidden field catches robots, and the script sends at most 40 requests an hour.
 
 To preview, serve the folder (`python -m http.server`) and open http://localhost:8000; opened straight from
 disk the page works but shows no particles, because the browser will not let the script read the logo file. The site is deployed on Vercel from this repository.

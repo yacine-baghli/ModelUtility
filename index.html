@@ -46,7 +46,7 @@
 <!-- ───────────────────────── hero ───────────────────────── -->
 <section class="hero" id="top">
   <div class="wrap">
-    <p class="brand"><img src="media/mu-logo.png" alt="" width="45" height="28"><span>Model Utility</span></p>
+    <p class="brand"><span>Model Utility</span></p>
     <h1>Turning <span class="nb">real-world</span> videos into <em>robot training environments.</em></h1>
     <p class="lede">Robots will learn like agents did, <em>by acting and being rewarded</em>, not from demos. Model Utility turns real-world video into the <em>RL environments</em> that make that possible at scale.</p>
     <p class="cta">
@@ -202,9 +202,10 @@
         <p>Tell us about your robot, the task and the site, and we will scope a pilot with you.</p>
         <p class="pilot-alt">Prefer to write? <a href="mailto:contact@modelutility.com?subject=Hello%20Model%20Utility">contact@modelutility.com</a></p>
       </div>
-      <!-- No form service yet: without data-endpoint, main.js opens the visitor's email app with the request written out.
-           To receive requests directly, set data-endpoint to a form service URL that accepts a POST. -->
+      <!-- Requests go through Gmail to contact@modelutility.com: data-endpoint is the web app URL of tools/pilot-form.gs
+           (Google Apps Script). Without it, or if sending fails, main.js opens the visitor's email app instead. -->
       <form class="pilot-form" action="mailto:contact@modelutility.com" method="post" enctype="text/plain" data-endpoint="">
+        <div class="hp" aria-hidden="true"><label for="f-website">Leave this empty</label><input id="f-website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
         <div class="field"><label for="f-name">Name</label><input id="f-name" name="name" type="text" autocomplete="name" required></div>
         <div class="field"><label for="f-company">Company</label><input id="f-company" name="company" type="text" autocomplete="organization" required></div>
         <div class="field field--wide"><label for="f-email">Work email</label><input id="f-email" name="email" type="email" autocomplete="email" required></div>

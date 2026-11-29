@@ -12,32 +12,43 @@
     film.addEventListener('play', () => { play.hidden = true; film.controls = true; });
   }
 
-  /* request a pilot: posted to a form service when the form names one,
-     otherwise handed to the visitor's email app with the request written out */
+  /* request a pilot: sent through Gmail to contact@modelutility.com by the script in tools/pilot-form.gs,
+     whose web app URL is the form's data-endpoint. Without one, or if sending fails, the visitor's email
+     app opens with the request written out, so nothing is lost. */
   const form = document.querySelector('.pilot-form');
   if (form) {
-    const status = form.querySelector('.pilot-status');
+    const status = form.querySelector('.pilot-status'), button = form.querySelector('button[type="submit"]');
     const to = 'contact@modelutility.com';
-    form.addEventListener('submit', async e => {
-      e.preventDefault();
-      const d = Object.fromEntries(new FormData(form));
-      const endpoint = form.dataset.endpoint;
-      if (endpoint) {
-        status.textContent = 'Sending…';
-        try {
-          const r = await fetch(endpoint, { method: 'POST', headers: { Accept: 'application/json' }, body: new FormData(form) });
-          if (!r.ok) throw new Error(String(r.status));
-          form.reset();
-          status.textContent = 'Thank you. We will be in touch soon.';
-        } catch (err) {
-          status.textContent = `That did not go through. Please write to ${to}.`;
-        }
-        return;
-      }
+    const viaEmailApp = d => {
       const subject = `Pilot request: ${d.company}`;
       const body = [`Name: ${d.name}`, `Company: ${d.company}`, `Work email: ${d.email}`, '', d.more || ''].join('\n');
       location.href = `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-      status.textContent = `Your email app should now open with the request written out: press send there. If nothing opened, write to ${to}.`;
+    };
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const d = Object.fromEntries(new FormData(form));
+      if (d.website) return;                               // the hidden field: only robots fill it in
+      const endpoint = form.dataset.endpoint;
+      if (!endpoint) {
+        viaEmailApp(d);
+        status.textContent = `Your email app should now open with the request written out: press send there. If nothing opened, write to ${to}.`;
+        return;
+      }
+      status.textContent = 'Sending…';
+      button.disabled = true;
+      try {
+        // a plain form post, so the browser sends it without asking the script's server first
+        const r = await fetch(endpoint, { method: 'POST', body: new URLSearchParams(new FormData(form)) });
+        const answer = await r.json().catch(() => ({}));
+        if (!r.ok || answer.ok !== true) throw new Error(answer.error || String(r.status));
+        form.reset();
+        status.textContent = 'Thank you. Your request has reached us and we will be in touch soon.';
+      } catch (err) {
+        viaEmailApp(d);
+        status.textContent = `That did not go through, so your email app should open with the request written out: press send there. Or write to ${to}.`;
+      } finally {
+        button.disabled = false;
+      }
     });
   }
   if (!('IntersectionObserver' in window)) return;
