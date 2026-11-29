@@ -50,7 +50,7 @@
   const X = px => (px - W / 2) / unit, Y = py => (H / 2 - py) / unit;
   const rects = {}, groups = {};
   const ONE = {
-    hero: '.hero', brandText: '.brand span', h1: '.hero h1', cta: '.hero .cta', film: '.film', vision: '#vision', problem: '#problem',
+    hero: '.hero', intro0: '.hero-intro', h1: '.hero h1', cta: '.hero .cta', film: '.film', vision: '#vision', problem: '#problem',
     how: '#how', pipe: '.pipe', worlds: '#worlds', worldsH: '#worlds h2', who: '#who', duo: '.duo',
     close: '.close', closeH: '.close h2', intro: '.pilot-intro', pilot: '.pilot',
   };
@@ -153,14 +153,17 @@
   function heroSpot(o) {
     const h1 = rects.h1, cta = rects.cta;
     if (!h1 || !cta) { o.h = H * .4; o.cx = W * .75; o.cy = H * .45; return; }
+    // at the right end of the row of buttons, in the empty part of the first screen
+    const intro = rects.intro0, bottom = intro ? intro.y + intro.h : cta.y + cta.h + 200;
     if (W >= 900) {
-      // the headline runs the full width on one line, so the logo sits above it, to the right of the name
-      const hero = rects.hero, b = rects.brandText, right = cta.x + cta.w + Math.min(W * .035, 60);
-      const top = (hero ? hero.y : h1.y - 220) + 16, bottom = h1.y - 16;
-      const w = Math.max(120, Math.min(clamp(W * .3, 280, 500), (bottom - top) * LOGO_ALL.aspect, right - (b ? b.x + b.w : cta.x) - 48));
-      o.h = w / LOGO_ALL.aspect; o.cx = right - w / 2; o.cy = (top + bottom) / 2;
+      const w = clamp(W * .3, 280, 500), right = cta.x + cta.w + Math.min(W * .035, 60);
+      o.h = Math.min(w / LOGO_ALL.aspect, (bottom - h1.y - h1.h) * .8); o.cx = right - o.h * LOGO_ALL.aspect / 2;
+      o.cy = Math.min(cta.y + cta.h / 2 + 30, bottom - o.h / 2 - 12);
     } else {
-      o.h = Math.min(W * .84, 520) / LOGO_ALL.aspect; o.cx = W / 2; o.cy = h1.y + h1.h * .5;
+      // phones: below the buttons, centred, if the first screen has room; otherwise behind the headline
+      const room = bottom - (cta.y + cta.h) - 16;
+      if (room > 90) { o.h = Math.min(room, Math.min(W * .62, 320) / LOGO_ALL.aspect); o.cx = W / 2; o.cy = cta.y + cta.h + 8 + room / 2; }
+      else { o.h = Math.min(W * .84, 520) / LOGO_ALL.aspect; o.cx = W / 2; o.cy = h1.y + h1.h * .5; }
     }
   }
   function contactSpot(o) {
@@ -764,7 +767,7 @@
     // a hand-over starts as a section comes up from the bottom and ends before its heading reaches the middle
     const m = scrollY + H * .5, h = H * .25;
     const B = [rects.film, rects.vision, rects.problem, rects.how, rects.worlds, rects.who, rects.close].map(r => r ? r.y - H * .15 : 1e9);
-    B[0] = Math.max(B[0] + H * .4, H * .5 + h + 1);   // the logo holds together until it nears the top, as the film arrives
+    B[0] = Math.max(B[0] + H * .25, H * .5 + h + 1);  // the logo holds together until it nears the top, as the film arrives
     let q = 0;
     for (let s = 0; s < B.length; s++) {
       if (m >= B[s] + h) q = s + 1;
