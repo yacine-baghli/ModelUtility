@@ -14,8 +14,8 @@
     density: 1,                        // how many particles, as a multiple of `count`
     intensity: 1,                      // how visible they are
     motion: 1,                         // how far they drift and how hard the cursor pushes them
-    count: { large: 7200, small: 2600 },
-    maxDpr: 1.75,                      // never drawn sharper than this, to spare the graphics card
+    count: { large: 9000, small: 3200 },
+    maxDpr: 2,                         // never drawn sharper than this, to spare the graphics card
     colors: {
       ink: '#2b2a25', orange: '#e5480e', green: '#3a8a5c',                    // on paper
       inkOnDark: '#f3efe7', orangeOnDark: '#f0531a', greenOnDark: '#79c79a',  // on the dark closing section
@@ -53,6 +53,7 @@
     hero: '.hero', intro0: '.hero-intro', brandText: '.brand span', h1: '.hero h1', cta: '.hero .cta', trust: '.trust', vision: '#vision', problem: '#problem',
     how: '#how', pipe: '.pipe', worlds: '#worlds', worldsH: '#worlds h2', who: '#who', duo: '.duo',
     close: '.close', closeH: '.close h2', intro: '.pilot-intro', pilot: '.pilot',
+    sceneVision: '[data-scene="vision"]', sceneHow: '[data-scene="how"]', sceneWho: '[data-scene="who"]',
   };
   /* the particles fade behind these, so that text stays easy to read */
   const MASKED = '.brand, .hero h1, .lede, .hero .cta, .trust h2, .backers li, .band h2, .sub, .vs, .take, .note, .trio li, .pipe li, .panel figcaption, .tag-note, .who, .close h2, .pilot-intro, .pilot-form, .foot';
@@ -63,6 +64,7 @@
     groups.trio = $$('.trio li').map(li => pageRect(li.querySelector('h3') || li));
     groups.who = $$('.who').map(pageRect);
     groups.figs = $$('.fig').map(pageRect);
+    groups.cards = $$('.scene--card').map(pageRect);
     const list = [], range = document.createRange();
     for (const el of $$(MASKED)) {
       range.selectNodeContents(el);
@@ -72,6 +74,7 @@
     lines = new Float32Array(list.flat()); nLines = list.length;
   }
   const prog = r => r ? clamp((scrollY + H / 2 - r.y) / r.h, 0, 1) : 0;
+  const box0 = r => r || { x: W * .1, y: scrollY + H * .3, w: W * .8, h: H * .4 };   // a frame, or the middle of the view
 
   const vis = new Float32Array(4 * 320); let nVis = 0;
   function visibleLines() {
@@ -230,37 +233,41 @@
       const a = rnd() * 6.28, r = .14 + rnd() * .22; ex[k] = Math.cos(a) * r - .05; ey[k] = Math.sin(a) * r;
     }
     for (let i = 0; i < nP; i++) { path[i] = i % K; ph[i] = rnd(); }
-    let sx = 0, sy = 0, tx = 0, ty = 0, amp = 1, mean = 0;
-    return {
-      push: .7,
+    let sx = 0, sy = 0, tx = 0, ty = 0, amp = 1, hw = 1, mean = 0;
+    const fv = frame();
+    const st = {
+      push: .7, learn: -1, still: { slot: i => i < nP + nT + nS ? 0 : -1, frame: () => fv },
       prep() {
-        const learn = clamp((prog(rects.vision) - .08) / .62, 0, 1);
+        const learn = st.learn >= 0 ? st.learn : clamp((prog(rects.vision) - .08) / .62, 0, 1);
         mean = 0;
         for (let k = 0; k < K; k++) { succ[k] = smooth((learn - th[k]) / .14 + .5); mean += succ[k] / K; }
-        if (small) { sx = X(W * .14); sy = Y(H * .2); tx = X(W * .86); ty = Y(H * .8); amp = .5; }
-        else { sx = X(W * .07); sy = Y(H * .52); tx = X(W * .91); ty = Y(H * .46); amp = 1; }
+        const r = box0(rects.sceneVision), top = r.y - scrollY;
+        hw = r.h / unit; amp = .75 * hw;
+        sx = X(r.x + r.w * .05); sy = Y(top + r.h * .52); tx = X(r.x + r.w * .93); ty = Y(top + r.h * .48);
+        setFrame(fv, X(r.x + r.w / 2), Y(top + r.h / 2), 1, 0, 0);
       },
       at(i, o) {
         if (i < nP) {
           const k = path[i], s = succ[k], u = frac(ph[i] + T * sp[k]), e = 1 - .8 * s;
-          const x3 = tx + (1 - s) * ex[k], y3 = ty + (1 - s) * ey[k], dx = x3 - sx, dy = y3 - sy;
+          const x3 = tx + (1 - s) * ex[k] * hw, y3 = ty + (1 - s) * ey[k] * hw, dx = x3 - sx, dy = y3 - sy;
           const len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len, v = 1 - u;
           const bend = (3 * v * v * u * c1[k] + 3 * v * u * u * c2[k]) * e * amp
-            + Math.sin(u * fq[k] + wp[k] + T * .5) * .045 * e * Math.sin(Math.PI * u);
-          o[0] = sx + dx * u + nx * bend; o[1] = sy + dy * u + ny * bend; o[2] = zk[k] * Math.sin(Math.PI * u);
+            + Math.sin(u * fq[k] + wp[k] + T * .5) * .06 * hw * e * Math.sin(Math.PI * u);
+          o[0] = sx + dx * u + nx * bend; o[1] = sy + dy * u + ny * bend; o[2] = zk[k] * .25 * hw * Math.sin(Math.PI * u);
           o[3] = (.34 + .18 * s) * smooth(u / .05) * (s > .5 ? smooth((1 - u) / .04) : smooth((1 - u) / .3));
           o[4] = 0; o[5] = s * smooth((u - .4) / .6) * .9; o[6] = 1.9; o[7] = 1;
         } else if (i < nP + nT) {
-          const a = (i - nP) / nT * 6.2832 + T * .3, r = .065 * (1 + .08 * Math.sin(T * 2.4));
+          const a = (i - nP) / nT * 6.2832 + T * .3, r = .085 * hw * (1 + .08 * Math.sin(T * 2.4));
           o[0] = tx + Math.cos(a) * r; o[1] = ty + Math.sin(a) * r; o[2] = 0;
           o[3] = .55; o[4] = 0; o[5] = .25 + .65 * mean; o[6] = 1.8; o[7] = 0;
         } else if (i < nP + nT + nS) {
           const i3 = 3 * i;
-          o[0] = sx + GAU[i3] * .025; o[1] = sy + GAU[i3 + 1] * .025; o[2] = GAU[i3 + 2] * .02;
+          o[0] = sx + GAU[i3] * .03 * hw; o[1] = sy + GAU[i3 + 1] * .03 * hw; o[2] = GAU[i3 + 2] * .02 * hw;
           o[3] = .45; o[4] = 0; o[5] = 0; o[6] = 1.7; o[7] = 0;
-        } else dust(i, o, .12);
+        } else dust(i, o, .05);
       },
     };
+    return st;
   }
 
   /* ───────────── the problem: three separate clusters, one per costly way ───────────── */
@@ -282,20 +289,19 @@
     const fc = [frame(), frame(), frame()], foc = new Float32Array(3), spin = [.05, .09, .12];
     let maxF = 0;
     return {
-      push: .7,
+      push: .7, still: { slot: i => cl[i] < 3 ? cl[i] : -1, frame: i => fc[cl[i]] },
       prep() {
         maxF = 0;
         for (let c = 0; c < 3; c++) {
           foc[c] += ((hover.problem === c ? 1 : 0) - foc[c]) * ease(4, DT); maxF = Math.max(maxF, foc[c]);
-          const r = groups.trio[c] || { x: W * (c + 1) / 4 - 60, y: scrollY + H / 2, w: 120, h: 40 };
-          const cy = small ? clamp(Y(r.y + r.h / 2 - scrollY), -1.4, 1.4) : clamp(Y(r.y + r.h / 2 - scrollY), -.75, .8);
-          const R = clamp(Math.min(r.w * .4, H * .2), 60, 170) / unit;
-          setFrame(fc[c], X(r.x + r.w / 2), cy, R * (1 + .14 * foc[c]), T * spin[c] * (1 + foc[c]) + c + PX * .3, .4 - PY * .2);
+          const r = (groups.cards || [])[c] || { x: W * (c + 1) / 4 - 80, y: scrollY + H * .4, w: 160, h: 110 };
+          const R = Math.min(r.w, r.h) * .42 / unit;
+          setFrame(fc[c], X(r.x + r.w / 2), Y(r.y + r.h / 2 - scrollY), R * (1 + .1 * foc[c]), T * spin[c] * (1 + foc[c]) + c + PX * .3, .4 - PY * .2);
         }
       },
       at(i, o) {
         const c = cl[i];
-        if (c === 3) return dust(i, o, .12);
+        if (c === 3) return dust(i, o, .05);
         const i3 = 3 * i;
         if (c === 0) { const w = 1 + .05 * Math.sin(T * .7 + i); place(o, q[i3] * w, q[i3 + 1] * w, q[i3 + 2] * w, fc[0]); }
         else if (c === 1) {
@@ -303,7 +309,7 @@
           place(o, Math.cos(a) * r, Math.sin(a) * r * Math.cos(tilt), Math.sin(a) * r * Math.sin(tilt) + q[i3 + 2], fc[1]);
         } else place(o, q[i3], q[i3 + 1], q[i3 + 2], fc[2]);
         const f = foc[c];
-        let a = .46 * (1 - .5 * Math.max(0, maxF - f)) * (1 + .7 * f);
+        let a = .5 * (1 - .5 * Math.max(0, maxF - f)) * (1 + .6 * f);
         if (c === 0) a *= .35 + .65 * smooth(.5 + .5 * Math.sin(T * .8 + i * 1.7));
         o[3] = a; o[4] = .75 * f; o[5] = 0; o[6] = 1.8 + .4 * f; o[7] = 0;
       },
@@ -529,27 +535,28 @@
       },
       (i, o) => {                                       // RL: many copies, each trying; the successes in green
         const c = i % C, col = c % cols, row = Math.floor(c / cols), p = copies[c], k = SC.kind[i];
-        const ox = (col - (cols - 1) / 2) * 1.25, oz = (row - (rows - 1) / 2) * .82, ok = cOk[c];
+        const ox = (col - (cols - 1) / 2) * 1.12, oz = (row - (rows - 1) / 2) * .66, ok = cOk[c];   // fits the frame
         if (k === KX) {
-          const u = frac(SC.b[3 * i] + T * .3); arcAt(u, p.dx, p.dy, q); local(o, q[0], q[1], q[2], f, .34, ox, oz);
+          const u = frac(SC.b[3 * i] + T * .3); arcAt(u, p.dx, p.dy, q); local(o, q[0], q[1], q[2], f, .3, ox, oz);
           return look(o, .5 * smooth(u / .06) * smooth((1 - u) / .06), ok ? 0 : .55, ok ? .9 * smooth((u - .3) / .7) : 0, 1.5, 1);
         }
         const a = sceneAt(i, false, shift + c * .73, p, q);
-        local(o, q[0], q[1], q[2], f, .34, ox, oz);
+        local(o, q[0], q[1], q[2], f, .3, ox, oz);
         if (SC.rim[i] && ok && p.ph > .45 && p.ph < .8) return look(o, .6, 0, .9, 1.6);
         look(o, (k === KH ? .6 : .45) * a, k === KH ? .8 : 0, 0, 1.6);
       },
     ];
 
     return {
-      push: .7,
+      push: .7, still: { slot: () => 0, frame: () => f },
+      setMode(m) { wm.fill(0); wm[m] = 1; mode = m; },
       highlight(on) {
         const s = on ? mode : -1;
         if (s !== shown) { lis.forEach((li, k) => li.classList.toggle('is-shown', k === s)); shown = s; }
       },
       prep() {
         const p = prog(rects.how);
-        mode = hover.how >= 0 ? hover.how : clamp(Math.floor((p - .06) / .74 * 5), 0, 4);
+        if (DT > 0) mode = hover.how >= 0 ? hover.how : clamp(Math.floor((p - .06) / .74 * 5), 0, 4);
         const ke = ease(5, DT);
         for (let m = 0; m < 5; m++) wm[m] += ((m === mode ? 1 : 0) - wm[m]) * ke;
         const run = wm[2] + wm[3] + wm[4];
@@ -563,8 +570,7 @@
             cOk[c] = ok ? 1 : 0; setPose(copies[c], frac(cyc), ok ? 0 : Math.cos(a) * .16, ok ? 0 : Math.sin(a) * .12 + .14);
           }
         }
-        const r = rects.pipe, cy = r ? Y(r.y + r.h * .5 - scrollY) + .04 : 0;
-        const y = small ? clamp(cy, -.55, .55) : clamp(cy, -.32, .42), x = r ? X(r.x + r.w / 2) : 0, s = Math.min(asp * 1.45, 2.5) / 3.5;
+        const r = box0(rects.sceneHow), x = X(r.x + r.w / 2), y = Y(r.y + r.h * .5 - scrollY), s = Math.min(r.w / 4.0, r.h / 1.75) / unit;
         setFrame(f, x, y, s, -.62 + .1 * Math.sin(T * .12) + PX * .25, .58 - PY * .15);
         setFrame(fv, x, y, s, PX * .2, -PY * .12);
       },
@@ -684,12 +690,12 @@
       o[3] = (win ? .62 : kd === KH ? .6 : .46) * a; o[4] = kd === KH ? .8 : 0; o[5] = win ? .9 : 0; o[6] = 1.6; o[7] = 0;
     };
     const LAYOUTS = [
-      (i, o) => { const e = i % EG; env(i, e, fG, .34, (e % cg - (cg - 1) / 2) * 1.25, (Math.floor(e / cg) - (EG / cg - 1) / 2) * .85, o); },
+      (i, o) => { const e = i % EG; env(i, e, fG, .32, (e % cg - (cg - 1) / 2) * 1.5, (Math.floor(e / cg) - (EG / cg - 1) / 2) * .9, o); },   // gaps between them
       (i, o) => { if (i % 5 === 4) return dust(i, o, .1); env(i, 0, fS, 1, 0, 0, o); o[3] = Math.min(.75, o[3] * 1.3); o[6] = 1.9; },
-      (i, o) => { const e = i % EM; env(i, e, fM, .22, (e % cm - (cm - 1) / 2) * .82, (Math.floor(e / cm) - (EM / cm - 1) / 2) * .56, o); },
+      (i, o) => { const e = i % EM; env(i, e, fM, .21, (e % cm - (cm - 1) / 2) * .98, (Math.floor(e / cm) - (EM / cm - 1) / 2) * .6, o); },
     ];
     return {
-      push: .6,
+      push: .6, still: { slot: i => SC.kind[i] === KX ? -1 : 0, frame: () => fG },
       prep() {
         const ke = ease(4, DT), tgt = hover.who === 0 ? 1 : hover.who === 1 ? 2 : 0;
         for (let l = 0; l < 3; l++) wl[l] += ((l === tgt ? 1 : 0) - wl[l]) * ke;
@@ -697,13 +703,11 @@
           const cyc = T * .24 + off[e] * 3, ep = Math.floor(cyc), good = hash(e + 3, ep) < .72, a = hash(ep, e + 3) * 6.2832;
           ok[e] = good ? 1 : 0; setPose(poses[e], frac(cyc), good ? 0 : Math.cos(a) * .16, good ? 0 : Math.sin(a) * .12 + .14);
         }
-        const r = rects.duo, cx = r ? X(r.x + r.w / 2) : 0;
-        const cy = small ? clamp(Y((r ? r.y + r.h * .45 : scrollY + H / 2) - scrollY), -.6, .6) : clamp(Y((r ? r.y + r.h * .45 : scrollY + H / 2) - scrollY), -.4, .45);
-        const ww = Math.min(asp * 1.8, 3.1), yaw = -.5 + .08 * Math.sin(T * .1) + PX * .22, pitch = .62 - PY * .14;
-        setFrame(fG, cx, cy, ww / (cg * 1.25 + .2), yaw, pitch);
-        const c0 = groups.who[0], s0 = c0 && !small ? Math.min(c0.w * 1.35, 760) / unit / 3.5 : ww / 3.6;
-        setFrame(fS, c0 && !small ? X(c0.x + c0.w / 2) : cx, cy + (small ? 0 : .1), s0, yaw, pitch + .08);
-        setFrame(fM, cx, cy, ww / (cm * .82 + .2), yaw, pitch);
+        const r = box0(rects.sceneWho), cx = X(r.x + r.w / 2), cy = Y(r.y + r.h * .52 - scrollY), wW = r.w / unit, hW = r.h / unit;
+        const yaw = -.5 + .08 * Math.sin(T * .1) + PX * .22, pitch = .62 - PY * .14;
+        setFrame(fG, cx, cy, Math.min(wW / (cg * 1.5 + .4), hW / (EG / cg * .9 * .6 + .55)), yaw, pitch);
+        setFrame(fS, cx, cy, Math.min(wW / 3.9, hW / 1.8), yaw, pitch + .08);
+        setFrame(fM, cx, cy, Math.min(wW / (cm * .98 + .4), hW / (EM / cm * .6 * .6 + .45)), yaw, pitch);
       },
       at(i, o) {
         acc.fill(0); let sw = 0;
@@ -741,29 +745,39 @@
       draw();
       let tm = 0; addEventListener('resize', () => { clearTimeout(tm); tm = setTimeout(() => { draw(); drawFigs(); }, 150); });
     });
-    // the three figures, as still point clouds
-    const figs = $$('.fig--cloud');
+    // every illustration in its frame (the three figures, the vision, the problem, how it works, who it is for), drawn once
+    const jobs = [], o = new Float32Array(8);
+    const cols = [CFG.colors.ink, CFG.colors.orange, CFG.colors.green].map(h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)));
     const drawFigs = () => {
-      if (!figs.length) return;
-      W = innerWidth; H = innerHeight; asp = W / H; unit = H / 2; measure(); ws.prep();
+      if (!jobs.length) return;
+      W = innerWidth; H = innerHeight; asp = W / H; unit = H / 2; measure();
       const d = Math.min(devicePixelRatio || 1, 2);
-      const pads = cvs.map((cv, c) => {
-        const r = figs[c].getBoundingClientRect(); cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d);
-        const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); return { g, r };
-      });
-      for (let i = 0; i < N - ws.nD; i++) {
-        ws.at(i, o); if (o[3] < .01) continue;
-        const pad = pads[i % 3], r = pad.r; toScreen(o, ws.frames[i % 3]);
-        const x = SXv - r.left, y = SYv - r.top; if (x < 0 || y < 0 || x > r.width || y > r.height) continue;
-        const c = [0, 1, 2].map(k => Math.round(lerp(lerp(cols[0][k], cols[1][k], o[4]), cols[2][k], o[5])));
-        pad.g.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${Math.min(1, o[3] * 1.3 * CFG.intensity)})`;
-        pad.g.beginPath(); pad.g.arc(x, y, .9, 0, 6.2832); pad.g.fill();
+      for (const { els, st } of jobs) {
+        st.prep();
+        const pads = els.map(el => {
+          let cv = el.querySelector('canvas.mu-scene-still');
+          if (!cv) { cv = document.createElement('canvas'); cv.className = 'mu-scene-still'; cv.setAttribute('aria-hidden', 'true'); el.appendChild(cv); }
+          const r = el.getBoundingClientRect(); cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d);
+          const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); return { g, r };
+        });
+        for (let i = 0; i < N; i++) {
+          const k = st.still.slot(i); if (k < 0 || k >= pads.length) continue;
+          st.at(i, o); if (o[3] < .01) continue;
+          const pad = pads[k], r = pad.r; toScreen(o, st.still.frame(i));
+          const x = SXv - r.left, y = SYv - r.top; if (x < 0 || y < 0 || x > r.width || y > r.height) continue;
+          const c = [0, 1, 2].map(n => Math.round(lerp(lerp(cols[0][n], cols[1][n], o[4]), cols[2][n], o[5])));
+          pad.g.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${Math.min(1, o[3] * 1.3 * CFG.intensity)})`;
+          pad.g.beginPath(); pad.g.arc(x, y, .9, 0, 6.2832); pad.g.fill();
+        }
       }
     };
-    if (!figs.length) return;
+    if (!$('.fig--cloud, .scene')) return;
     fillTables(); SC = buildScene(N);
-    const ws = worldsStage(), o = new Float32Array(8), cols = [CFG.colors.ink, CFG.colors.orange, CFG.colors.green].map(h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)));
-    const cvs = figs.map(el => { const cv = document.createElement('canvas'); cv.className = 'mu-fig-still'; cv.setAttribute('aria-hidden', 'true'); el.appendChild(cv); return cv; });
+    const add = (sel, st) => { const els = $$(sel); if (els.length) jobs.push({ els, st }); };
+    const ws = worldsStage(); ws.still = { slot: i => i < N - ws.nD ? i % 3 : -1, frame: i => ws.frames[i % 3] };
+    const vs = visionStage(); vs.learn = .65;                    // a picture of learning under way: some paths already green
+    const hs = howStage(); hs.setMode(2);                        // the physics view
+    add('.fig--cloud', ws); add('[data-scene="vision"]', vs); add('.scene--card', problemStage()); add('[data-scene="how"]', hs); add('[data-scene="who"]', whoStage());
     drawFigs();
   }
 
@@ -777,7 +791,7 @@
     const p = gl.createProgram();
     gl.attachShader(p, sh(gl.VERTEX_SHADER, 'attribute vec2 p;attribute vec4 l;varying vec3 v;void main(){gl_Position=vec4(p,0.,1.);gl_PointSize=l.x;v=l.yzw;}'));
     gl.attachShader(p, sh(gl.FRAGMENT_SHADER, `precision mediump float;varying vec3 v;uniform float dark;uniform vec3 ink,org,grn,inkD,orgD,grnD;
-      void main(){vec2 d=gl_PointCoord-.5;float a=v.x*(1.-smoothstep(.08,.25,dot(d,d)));if(a<.004)discard;
+      void main(){vec2 d=gl_PointCoord-.5;float a=v.x*(1.-smoothstep(.15,.25,dot(d,d)));if(a<.004)discard;
       bool k=gl_FragCoord.y<dark;vec3 c=mix(k?inkD:ink,k?orgD:org,v.y);c=mix(c,k?grnD:grn,v.z);gl_FragColor=vec4(c*a,a);}`));
     gl.linkProgram(p);
     return gl.getProgramParameter(p, gl.LINK_STATUS) ? p : null;
@@ -800,7 +814,7 @@
   function resize() {
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
     W = w; H = h; asp = W / H; unit = H / 2;
-    dpr = Math.min(devicePixelRatio || 1, CFG.maxDpr, small ? 1.5 : 2);
+    dpr = Math.min(devicePixelRatio || 1, CFG.maxDpr);
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     gl.viewport(0, 0, canvas.width, canvas.height);
     measure();
@@ -869,7 +883,7 @@
     const A = ST[a], B = ST[Math.min(a + 1, last1)];
     A.prep(); if (w > .001) B.prep();
     how.highlight((w < .5 ? A : B) === how);
-    const push = lerp(A.push, B.push, w) * 7 * CFG.motion, bulge = Math.sin(Math.PI * w) * .16, intro = smooth(T / .9);
+    const push = lerp(A.push, B.push, w) * 7 * CFG.motion, bulge = Math.sin(Math.PI * w) * .1, intro = smooth(T / .9);
     const R = lerp(A.radius || 115, B.radius || 115, w) * (small ? .85 : 1), R2 = R * R, hw = W / 2, hh = H / 2, ndx = 2 / W, ndy = 2 / H, ink = CFG.intensity * intro;
 
     let lagSum = 0;
@@ -906,7 +920,7 @@
         if (sx > -10 && sx < W + 10 && sy > -10 && sy < H + 10) al *= maskAt(sx, sy); else al = 0;
       }
       const o6 = 6 * j;
-      OUT[o6] = sx * ndx - 1; OUT[o6 + 1] = 1 - sy * ndy; OUT[o6 + 2] = oA[6] * (.8 + .4 * RN[j2 + 1]) * sc * dpr;
+      OUT[o6] = sx * ndx - 1; OUT[o6 + 1] = 1 - sy * ndy; OUT[o6 + 2] = oA[6] * (.9 + .2 * RN[j2 + 1]) * sc * dpr;
       OUT[o6 + 3] = al; OUT[o6 + 4] = oA[4]; OUT[o6 + 5] = oA[5];
     }
 
