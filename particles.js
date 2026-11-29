@@ -50,7 +50,7 @@
   const X = px => (px - W / 2) / unit, Y = py => (H / 2 - py) / unit;
   const rects = {}, groups = {};
   const ONE = {
-    hero: '.hero', h1: '.hero h1', cta: '.hero .cta', film: '.film', vision: '#vision', problem: '#problem',
+    hero: '.hero', brandText: '.brand span', h1: '.hero h1', cta: '.hero .cta', film: '.film', vision: '#vision', problem: '#problem',
     how: '#how', pipe: '.pipe', worlds: '#worlds', worldsH: '#worlds h2', who: '#who', duo: '.duo',
     close: '.close', closeH: '.close h2', intro: '.pilot-intro', pilot: '.pilot',
   };
@@ -154,9 +154,11 @@
     const h1 = rects.h1, cta = rects.cta;
     if (!h1 || !cta) { o.h = H * .4; o.cx = W * .75; o.cy = H * .45; return; }
     if (W >= 900) {
-      const w = clamp(W * .3, 280, 500);
-      o.h = w / LOGO_ALL.aspect; o.cx = cta.x + cta.w - w * .5 + Math.min(W * .035, 60);
-      o.cy = (h1.y + h1.h * .36 + cta.y) / 2;
+      // the headline runs the full width on one line, so the logo sits above it, to the right of the name
+      const hero = rects.hero, b = rects.brandText, right = cta.x + cta.w + Math.min(W * .035, 60);
+      const top = (hero ? hero.y : h1.y - 220) + 16, bottom = h1.y - 16;
+      const w = Math.max(120, Math.min(clamp(W * .3, 280, 500), (bottom - top) * LOGO_ALL.aspect, right - (b ? b.x + b.w : cta.x) - 48));
+      o.h = w / LOGO_ALL.aspect; o.cx = right - w / 2; o.cy = (top + bottom) / 2;
     } else {
       o.h = Math.min(W * .84, 520) / LOGO_ALL.aspect; o.cx = W / 2; o.cy = h1.y + h1.h * .5;
     }
@@ -179,7 +181,10 @@
     for (let i = 0; i < nLogo; i++) spark[i] = rnd() < .045 ? 1 : 0;
     return {
       push, radius,
-      prep() { spotFn(spot); setFrame(f, X(spot.cx), Y(spot.cy - scrollY), spot.h / unit, PX * .32, -PY * .22); },
+      prep() {
+        spotFn(spot); setFrame(f, X(spot.cx), Y(spot.cy - scrollY), spot.h / unit, PX * .32, -PY * .22);
+        this.radius = Math.min(radius, Math.max(100, spot.h * .8));   // the cursor's reach follows the logo's size
+      },
       at(i, o) {
         if (i >= nLogo) return dust(i, o, .12);
         const i3 = 3 * i, b = .004 * Math.sin(T * 1.1 + i * .37);
