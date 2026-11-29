@@ -50,7 +50,7 @@
   const X = px => (px - W / 2) / unit, Y = py => (H / 2 - py) / unit;
   const rects = {}, groups = {};
   const ONE = {
-    hero: '.hero', intro0: '.hero-intro', h1: '.hero h1', cta: '.hero .cta', film: '.film', vision: '#vision', problem: '#problem',
+    hero: '.hero', intro0: '.hero-intro', brandText: '.brand span', h1: '.hero h1', cta: '.hero .cta', film: '.film', vision: '#vision', problem: '#problem',
     how: '#how', pipe: '.pipe', worlds: '#worlds', worldsH: '#worlds h2', who: '#who', duo: '.duo',
     close: '.close', closeH: '.close h2', intro: '.pilot-intro', pilot: '.pilot',
   };
@@ -150,6 +150,7 @@
     return { pts, aspect: bw / bh, fill: m / (bw * bh) };
   }
   /* where the logo sits: Mμ beside the headline in the opening, μ under the pilot text at the end (page pixels; h is its height) */
+  const heroPlace = { w: 0, mode: '' };
   function heroSpot(o) {
     const h1 = rects.h1, cta = rects.cta;
     if (!h1 || !cta) { o.h = H * .4; o.cx = W * .75; o.cy = H * .45; return; }
@@ -160,10 +161,16 @@
       o.h = Math.min(w / LOGO_ALL.aspect, (bottom - h1.y - h1.h) * .8); o.cx = right - o.h * LOGO_ALL.aspect / 2;
       o.cy = Math.min(cta.y + cta.h / 2 + 30, bottom - o.h / 2 - 12);
     } else {
-      // phones: below the buttons, centred, if the first screen has room; otherwise behind the headline
-      const room = bottom - (cta.y + cta.h) - 16;
-      if (room > 90) { o.h = Math.min(room, Math.min(W * .62, 320) / LOGO_ALL.aspect); o.cx = W / 2; o.cy = cta.y + cta.h + 8 + room / 2; }
-      else { o.h = Math.min(W * .84, 520) / LOGO_ALL.aspect; o.cx = W / 2; o.cy = h1.y + h1.h * .5; }
+      // phones: under the buttons if that is still on the first screen, otherwise beside the name, so it shows on load.
+      // Chosen once per width, so it does not jump when the browser's bars hide while scrolling.
+      const ar = LOGO_ALL.aspect, want = Math.min(W * .62, 320) / ar, b = rects.brandText, top = (rects.hero ? rects.hero.y : 64) + 10;
+      const room = Math.min(bottom, innerHeight) - (cta.y + cta.h) - 24;
+      if (heroPlace.w !== W) { heroPlace.w = W; heroPlace.mode = room >= Math.min(want, 110) ? 'below' : b ? 'name' : 'behind'; }
+      if (heroPlace.mode === 'below') { o.h = Math.min(Math.max(room, 110), want); o.cx = W / 2; o.cy = cta.y + cta.h + 12 + o.h / 2; }
+      else if (heroPlace.mode === 'name') {
+        const right = cta.x + cta.w + 12, w = Math.min(right - (b.x + b.w) - 16, W * .45);
+        o.h = Math.min(w / ar, h1.y - 8 - top); o.cx = right - o.h * ar / 2; o.cy = Math.max(b.y + b.h / 2, top + o.h / 2);
+      } else { o.h = Math.min(W * .84, 520) / ar; o.cx = W / 2; o.cy = h1.y + h1.h * .5; }
     }
   }
   function contactSpot(o) {
@@ -186,7 +193,7 @@
       push, radius,
       prep() {
         spotFn(spot); setFrame(f, X(spot.cx), Y(spot.cy - scrollY), spot.h / unit, PX * .32, -PY * .22);
-        this.radius = Math.min(radius, Math.max(100, spot.h * .8));   // the cursor's reach follows the logo's size
+        this.radius = Math.min(radius, Math.max(60, spot.h * .8));    // the cursor's (or finger's) reach follows the logo's size
       },
       at(i, o) {
         if (i >= nLogo) return dust(i, o, .12);
@@ -685,7 +692,7 @@
         Object.assign(c.style, { left: (s.cx - w / 2 - pad - hr.x) + 'px', top: (s.cy - h / 2 - pad - hr.y) + 'px', width: (w + 2 * pad) + 'px', height: (h + 2 * pad) + 'px' });
         c.width = Math.round((w + 2 * pad) * d); c.height = Math.round((h + 2 * pad) * d);
         const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0);
-        g.fillStyle = CFG.colors.ink; g.globalAlpha = (W >= 900 ? .5 : .16) * CFG.intensity;
+        g.fillStyle = CFG.colors.ink; g.globalAlpha = .5 * CFG.intensity;
         for (let i = 0; i < L.pts.length; i += 3) { g.beginPath(); g.arc(pad + w / 2 + L.pts[i] * h, pad + h / 2 - L.pts[i + 1] * h, .95, 0, 6.2832); g.fill(); }
       };
       draw();
@@ -797,7 +804,7 @@
     A.prep(); if (w > .001) B.prep();
     how.highlight((w < .5 ? A : B) === how);
     const push = lerp(A.push, B.push, w) * 7 * CFG.motion, bulge = Math.sin(Math.PI * w) * .16, intro = smooth(T / .9);
-    const R = small ? 0 : lerp(A.radius || 115, B.radius || 115, w), R2 = R * R, hw = W / 2, hh = H / 2, ndx = 2 / W, ndy = 2 / H, ink = CFG.intensity * intro;
+    const R = lerp(A.radius || 115, B.radius || 115, w) * (small ? .85 : 1), R2 = R * R, hw = W / 2, hh = H / 2, ndx = 2 / W, ndy = 2 / H, ink = CFG.intensity * intro;
 
     let lagSum = 0;
     for (let j = 0; j < M; j++) {
@@ -862,6 +869,12 @@
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(remeasure);
     if ('ResizeObserver' in window) new ResizeObserver(remeasure).observe(document.body);
     addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; mx = e.clientX; my = e.clientY; mIn = true; }, { passive: true });
+    // on a phone the finger is the cursor while it touches the screen (scrolling is left alone)
+    const touch = e => { const t = e.touches[0]; if (t) { mx = t.clientX; my = t.clientY; mIn = true; } };
+    addEventListener('touchstart', touch, { passive: true });
+    addEventListener('touchmove', touch, { passive: true });
+    addEventListener('touchend', e => { if (!e.touches.length) mIn = false; }, { passive: true });
+    addEventListener('touchcancel', () => { mIn = false; }, { passive: true });
     document.addEventListener('mouseout', e => { if (!e.relatedTarget) mIn = false; });
     addEventListener('blur', () => { mIn = false; });
     document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else start(); });
