@@ -1,6 +1,5 @@
 #!/usr/bin/env node
-/* Model Utility: draws the three hero figures and writes them into index.html (between the
-   <!-- name:start --> / <!-- name:end --> markers), then writes the share card's page.
+/* Model Utility: draws the packing-line figures and writes the share card's page (tools/og-card.html).
    Run from anywhere:  node tools/build-art.mjs
    The scene (a packing line) and the drawing kit are in tools/scene.mjs.
    The figures illustrate the idea; the numbers written on Fig. 1b are illustrative too.
@@ -70,16 +69,10 @@ function figRobot() {
   return svg('The same packing line in simulation, seen from the robot. Two robot arms with grippers hold a pack above the conveyor; a dashed path leads to the crate, where a mark reads reward plus one.', s);
 }
 
-/* ───────────── write ───────────── */
+/* ───────────── write ─────────────
+   The page itself no longer shows these drawings (since 2026-11-29 its figures are point clouds drawn by
+   particles.js); they are kept for the share card below. */
 const parts = { 'fig-a': figVideo(), 'fig-b': figPhysics(), 'fig-c': figRobot() };
-const page = join(ROOT, 'index.html');
-let html = readFileSync(page, 'utf8');
-for (const [name, text] of Object.entries(parts)) {
-  const re = new RegExp(`(<!-- ${name}:start -->)[\\s\\S]*?(<!-- ${name}:end -->)`);
-  if (!re.test(html)) throw new Error(`index.html has no ${name} markers`);
-  html = html.replace(re, (_, a, b) => `${a}\n${text}\n${b}`);
-}
-writeFileSync(page, html);
 
 /* the card shown when the link is shared, 1200 x 630. To refresh media/og.png after a change:
    chrome --headless --hide-scrollbars --window-size=1200,630 --screenshot=media/og.png tools/og-card.html */

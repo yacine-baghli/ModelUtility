@@ -50,18 +50,19 @@
   const X = px => (px - W / 2) / unit, Y = py => (H / 2 - py) / unit;
   const rects = {}, groups = {};
   const ONE = {
-    hero: '.hero', intro0: '.hero-intro', brandText: '.brand span', h1: '.hero h1', cta: '.hero .cta', film: '.film', vision: '#vision', problem: '#problem',
+    hero: '.hero', intro0: '.hero-intro', brandText: '.brand span', h1: '.hero h1', cta: '.hero .cta', trust: '.trust', vision: '#vision', problem: '#problem',
     how: '#how', pipe: '.pipe', worlds: '#worlds', worldsH: '#worlds h2', who: '#who', duo: '.duo',
     close: '.close', closeH: '.close h2', intro: '.pilot-intro', pilot: '.pilot',
   };
   /* the particles fade behind these, so that text stays easy to read */
-  const MASKED = '.brand, .hero h1, .lede, .hero .cta, .film figcaption, .trust h2, .backers li, .band h2, .sub, .vs, .take, .note, .trio li, .pipe li, .panel figcaption, .tag-note, .who, .close h2, .pilot-intro, .pilot-form, .foot';
+  const MASKED = '.brand, .hero h1, .lede, .hero .cta, .trust h2, .backers li, .band h2, .sub, .vs, .take, .note, .trio li, .pipe li, .panel figcaption, .tag-note, .who, .close h2, .pilot-intro, .pilot-form, .foot';
   let lines = new Float32Array(0), nLines = 0;
   const pageRect = el => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top + scrollY, w: r.width, h: r.height }; };
   function measure() {
     for (const k in ONE) { const el = $(ONE[k]); rects[k] = el ? pageRect(el) : null; }
     groups.trio = $$('.trio li').map(li => pageRect(li.querySelector('h3') || li));
     groups.who = $$('.who').map(pageRect);
+    groups.figs = $$('.fig').map(pageRect);
     const list = [], range = document.createRange();
     for (const el of $$(MASKED)) {
       range.selectNodeContents(el);
@@ -109,6 +110,13 @@
   let T = 0, DT = 0, mx = -1e4, my = -1e4, mIn = false, PX = 0, PY = 0;
   const hover = { problem: -1, how: -1, worlds: -1, who: -1 };
 
+  function fillTables() {
+    for (let j = 0; j < N; j++) {
+      RN[2 * j] = rnd(); RN[2 * j + 1] = rnd();
+      DUST[3 * j] = rnd() * 2.3 - 1.15; DUST[3 * j + 1] = rnd() * 2.3 - 1.15; DUST[3 * j + 2] = rnd() * 1.4 - 1;
+      GAU[3 * j] = gauss(); GAU[3 * j + 1] = gauss(); GAU[3 * j + 2] = gauss();
+    }
+  }
   function dust(i, o, a) {
     const i3 = 3 * i, x = DUST[i3], y = DUST[i3 + 1];
     o[0] = x * asp + .035 * Math.sin(T * .13 + y * 4 + i);
@@ -205,7 +213,7 @@
     };
   }
 
-  /* ───────────── film and backers: a quiet field ───────────── */
+  /* ───────────── backers: a quiet field ───────────── */
   const ambient = { push: .35, prep() {}, at(i, o) { dust(i, o, .15); o[6] = 1.5; } };
 
   /* ───────────── vision: tries that wander towards one goal; the ones that reach it turn green ───────────── */
@@ -312,6 +320,8 @@
     [0.92, 0.11], [0.95, 0.27], [1.07, 0.10], [1.08, 0.20], [1.30, 0.12], [1.33, 0.25], [1.45, 0.10], [1.60, 0.21], [1.62, 0.30]];
   const CX = .8, CY = .36, CZ = .2;
   const PICK = [.77, .335, LINE.top + PACK.h + .004], PLACE = [1.33, .58, 2 * CRATE.h + .035], SHOULDER = [.95, .64, .6];
+  const ARM_A = { s: SHOULDER, pick: PICK, place: PLACE };
+  const ARM_B = { s: [1.78, .62, .6], pick: [1.67, .335, PICK[2]], place: [1.40, .58, PLACE[2]] };   // the second arm, for the simulated figure
   const KS = 0, KB = 1, KH = 2, KO = 3, KG = 4, KA = 5, KX = 6;
   let SC = null;
 
@@ -370,13 +380,13 @@
   }
 
   /* the arm's cycle: pick on the belt, carry, release over the crate (or beside it, when it misses), come back */
-  function gripAt(ph, dx, dy, o) {
+  function gripAt(ph, dx, dy, o, A = ARM_A) {
     let u, bump, a, b;
-    const px = PLACE[0] + dx, py = PLACE[1] + dy, pz = PLACE[2];
-    if (ph < .12) { o[0] = PICK[0]; o[1] = PICK[1]; o[2] = PICK[2]; return; }
+    const PK = A.pick, px = A.place[0] + dx, py = A.place[1] + dy, pz = A.place[2];
+    if (ph < .12) { o[0] = PK[0]; o[1] = PK[1]; o[2] = PK[2]; return; }
     if (ph >= .5 && ph < .6) { o[0] = px; o[1] = py; o[2] = pz; return; }
-    if (ph < .5) { u = smooth((ph - .12) / .38); a = PICK; b = [px, py, pz]; bump = .26; }
-    else { u = smooth((ph - .6) / .4); a = [px, py, pz]; b = PICK; bump = .17; }
+    if (ph < .5) { u = smooth((ph - .12) / .38); a = PK; b = [px, py, pz]; bump = .26; }
+    else { u = smooth((ph - .6) / .4); a = [px, py, pz]; b = PK; bump = .17; }
     o[0] = lerp(a[0], b[0], u); o[1] = lerp(a[1], b[1], u); o[2] = lerp(a[2], b[2], u) + bump * Math.sin(Math.PI * u);
   }
   const makePose = () => ({ seg: new Float32Array(78), held: new Float32Array(4), dx: 0, dy: 0, ph: 0 });
@@ -390,10 +400,10 @@
     P[o + 6] = n1x; P[o + 7] = n1y; P[o + 8] = 0;
     P[o + 9] = -dz * n1y; P[o + 10] = dz * n1x; P[o + 11] = dx * n1y - dy * n1x; P[o + 12] = r;
   }
-  function setPose(p, ph, dx, dy) {
+  function setPose(p, ph, dx, dy, A = ARM_A) {
     p.ph = ph; p.dx = dx; p.dy = dy;
-    gripAt(ph, dx, dy, G3);
-    const gx = G3[0], gy = G3[1], gz = G3[2], wz = gz + .15, hz = gz + .06, s = SHOULDER;
+    gripAt(ph, dx, dy, G3, A);
+    const gx = G3[0], gy = G3[1], gz = G3[2], wz = gz + .15, hz = gz + .06, s = A.s;
     const vx = gx - s[0], vy = gy - s[1], vz = wz - s[2], d = Math.hypot(vx, vy, vz) || 1, l1 = .38, l2 = .36;
     const dd = Math.min(d, l1 + l2 - .01), a = (l1 * l1 - l2 * l2 + dd * dd) / (2 * dd), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
     const ux = vx / d, uy = vy / d, uz = vz / d, qx = -uz * ux, qy = -uz * uy, qz = 1 - uz * uz, ql = Math.hypot(qx, qy, qz) || 1;
@@ -408,8 +418,8 @@
     // the pack it carries
     const H4 = p.held; let al = 1;
     if (ph < .55) { H4[0] = gx; H4[1] = gy; H4[2] = gz; }
-    else { H4[0] = PLACE[0] + dx; H4[1] = PLACE[1] + dy; H4[2] = PLACE[2] - (dx || dy ? .1 : .03); al = 1 - smooth((ph - .6) / .14); }
-    if (ph > .86) { H4[0] = PICK[0]; H4[1] = PICK[1]; H4[2] = PICK[2]; al = smooth((ph - .86) / .12); }
+    else { H4[0] = A.place[0] + dx; H4[1] = A.place[1] + dy; H4[2] = A.place[2] - (dx || dy ? .1 : .03); al = 1 - smooth((ph - .6) / .14); }
+    if (ph > .86) { H4[0] = A.pick[0]; H4[1] = A.pick[1]; H4[2] = A.pick[2]; al = smooth((ph - .86) / .12); }
     H4[0] -= PACK.l / 2; H4[1] -= PACK.w / 2; H4[2] -= PACK.h + .004; H4[3] = al;
   }
   const BELT_SPAN = (LINE.x1 - PACK.l) - LINE.x0;
@@ -430,8 +440,8 @@
     o[0] = src[i3]; o[1] = src[i3 + 1]; o[2] = src[i3 + 2]; return 1;
   }
   const isObject = k => k === KB || k === KH || k === KO;
-  function arcAt(u, dx, dy, o) {      // the path the pack takes, from the belt to the crate
-    o[0] = lerp(PICK[0], PLACE[0] + dx, u); o[1] = lerp(PICK[1], PLACE[1] + dy, u); o[2] = lerp(PICK[2], PLACE[2], u) + .26 * Math.sin(Math.PI * u);
+  function arcAt(u, dx, dy, o, A = ARM_A) {      // the path the pack takes, from the belt to the crate
+    o[0] = lerp(A.pick[0], A.place[0] + dx, u); o[1] = lerp(A.pick[1], A.place[1] + dy, u); o[2] = lerp(A.pick[2], A.place[2], u) + .26 * Math.sin(Math.PI * u);
   }
   function boxEdge(u, x0, y0, z0, x1, y1, z1, o) {     // a point on one of a box's twelve edges
     const e = Math.floor(u * 12) % 12, v = frac(u * 12), a = e >> 2, s1 = e & 1, s2 = (e >> 1) & 1;
@@ -570,51 +580,84 @@
     };
   }
 
-  /* ───────────── same task, two worlds: the raw scan and the simulation; the cursor reveals the geometry ───────────── */
+  /* ───────────── same task, two worlds: the three figures, drawn as point clouds in their frames ─────────────
+     Real: the raw cloud, cropped like a frame of video; the cursor (or hovering "Rebuilt") reveals the geometry rebuilt from it.
+     Rebuilt: clean outlines, the packs as physical objects in orange, some with their collision boxes.
+     Simulated: the belt runs and two arms take turns placing packs; each path lights green. */
+  let SXv = 0, SYv = 0;
+  // where a point lands on screen; with a formation given, the perspective is taken around that formation's centre,
+  // so a figure looks the same wherever it is on the page (used for the still drawing and the video crop)
+  function toScreen(o, f) {
+    const sc = D / (D - o[2]);
+    if (f) { SXv = W / 2 + (f.x + (o[0] - f.x) * sc) * unit; SYv = H / 2 - (f.y + (o[1] - f.y) * sc) * unit; }
+    else { SXv = W / 2 + o[0] * sc * unit; SYv = H / 2 - o[1] * sc * unit; }
+  }
+  const BOXED = [3, 8, 12];                          // belt packs drawn with their collision boxes in "Rebuilt"
   function worldsStage() {
-    const fL = frame(), fR = frame(), foc = new Float32Array(3), tmp = new Float32Array(8), q = new Float32Array(3);
-    const pose = makePose(), still = makePose(); setPose(still, .3, 0, 0);
+    const fr = [frame(), frame(), frame()], foc = new Float32Array(3), tmp = new Float32Array(8), q = new Float32Array(3);
+    const still = makePose(), pA = makePose(), pB = makePose(); setPose(still, .3, 0, 0);
+    const box = [0, 1, 2].map(() => ({ x: 0, y: 0, w: 1, h: 1 }));
+    const nD = Math.round(N * .03);
     let shift = 0, ph = 0, lx = -1e4, ly = -1e4, lr = 0;
-    const local = (o, x, y, z, fr) => place(o, x - CX, z - CZ, y - CY, fr);
+    const local = (o, x, y, z, f) => place(o, x - CX, z - CZ, y - CY, f);
+    const look = (o, a, or, gr, sz, fl = 0) => { o[3] = a; o[4] = or; o[5] = gr; o[6] = sz; o[7] = fl; };
     return {
-      push: .55,
+      push: .55, nD, frames: fr,
       prep() {
         for (let c = 0; c < 3; c++) foc[c] += ((hover.worlds === c ? 1 : 0) - foc[c]) * ease(4, DT);
-        shift += DT * .12 * (1 + foc[2]); ph = frac(ph + DT * .22 * (1 + .5 * foc[2])); setPose(pose, ph, 0, 0);
-        const h2 = rects.worldsH, cy = h2 ? clamp(h2.y + h2.h / 2 - scrollY, H * .2, H * .8) : H * .3;
-        const wpx = small ? W * .44 : Math.min(W * .27, 430), cxL = small ? W * .26 : W * .165, cxR = small ? W * .74 : W * .835;
-        const s = wpx / unit / 3.5, yaw = -.55 + PX * .25, pitch = .6 - PY * .15;
-        setFrame(fL, X(cxL), Y(cy), s, yaw, pitch); setFrame(fR, X(cxR), Y(cy), s, yaw, pitch);
-        lx = mIn ? mx : -1e4; ly = my; lr = small ? 0 : clamp(W * .085, 90, 150);
+        shift += DT * .12 * (1 + foc[2]); ph = frac(ph + DT * .2 * (1 + .5 * foc[2]));
+        setPose(pA, ph, 0, 0, ARM_A); setPose(pB, frac(ph + .5), 0, 0, ARM_B);
+        const g = groups.figs || [], yaw = PX * .2, pitch = -PY * .12;
+        for (let c = 0; c < 3; c++) {
+          const r = g[c] || { x: W * (.2 + .3 * c) - 100, y: scrollY + H * .4, w: 200, h: 157 }, bx = box[c];
+          bx.x = r.x; bx.y = r.y - scrollY; bx.w = r.w; bx.h = r.h;
+          if (c === 0) setFrame(fr[0], X(r.x + r.w * .46), Y(r.y + r.h * .5 - scrollY), r.w / unit / 2.4, -.3 + yaw, .45 + pitch);   // closer, like a camera
+          else setFrame(fr[c], X(r.x + r.w * .5), Y(r.y + r.h * .5 - scrollY), r.w / unit / 2.95, -.58 + yaw, .62 + pitch);
+        }
+        lx = mIn ? mx : -1e4; ly = my; lr = clamp(box[0].w * .28, 60, 120);
       },
       at(i, o) {
-        const k = SC.kind[i], i3 = 3 * i;
-        if (!(i & 1)) {                                 // the raw reconstruction, left
-          sceneAt(i, false, 0, still, q);
-          local(o, q[0] + GAU[i3] * .022, q[1] + GAU[i3 + 1] * .022, q[2] + GAU[i3 + 2] * .014, fL);
-          let r = foc[1];
-          if (lr > 0) {
-            const sc = D / (D - o[2]), d = Math.hypot(W / 2 + o[0] * sc * unit - lx, H / 2 - o[1] * sc * unit - ly);
-            r = Math.max(r, 1 - smooth((d - lr * .55) / (lr * .45)));
+        if (i >= N - nD) return dust(i, o, .1);
+        const c = i % 3, k = SC.kind[i], i3 = 3 * i, bx = box[c], lift = 1 + .45 * foc[c];
+        if (c === 0) {
+          if (k === KX) {                               // the edge of the picture, dotted
+            const u = SC.b[i3] * 4, sd = Math.floor(u), v = u - sd;
+            const px = sd === 0 ? bx.x + v * bx.w : sd === 1 ? bx.x + bx.w - 2 : sd === 2 ? bx.x + (1 - v) * bx.w : bx.x + 2;
+            const py = sd === 0 ? bx.y + 2 : sd === 1 ? bx.y + v * bx.h : sd === 2 ? bx.y + bx.h - 2 : bx.y + (1 - v) * bx.h;
+            o[0] = X(px); o[1] = Y(py); o[2] = 0; return look(o, .45 * lift, 0, 0, 1.5);
           }
-          if (r > .002 && k !== KX) {
-            sceneAt(i, true, 0, still, q); local(tmp, q[0], q[1], q[2], fL);
+          sceneAt(i, false, 0, still, q);
+          local(o, q[0] + GAU[i3] * .02, q[1] + GAU[i3 + 1] * .02, q[2] + GAU[i3 + 2] * .013, fr[0]);
+          toScreen(o, fr[0]);
+          const inside = SXv > bx.x + 4 && SXv < bx.x + bx.w - 4 && SYv > bx.y + 4 && SYv < bx.y + bx.h - 4;
+          let r = foc[1];
+          if (mIn) r = Math.max(r, 1 - smooth((Math.hypot(SXv - lx, SYv - ly) - lr * .55) / (lr * .45)));
+          if (r > .002) {
+            sceneAt(i, true, 0, still, q); local(tmp, q[0], q[1], q[2], fr[0]);
             o[0] = lerp(o[0], tmp[0], r); o[1] = lerp(o[1], tmp[1], r); o[2] = lerp(o[2], tmp[2], r);
           }
-          const drop = GAU[i3 + 2] > .4;
-          o[3] = lerp(drop ? .1 : .34, k === KX ? .1 : .56, r) * (1 + .4 * foc[0]);
-          o[4] = r * (isObject(k) ? .75 : 0); o[5] = 0; o[6] = 1.6; o[7] = 0;
-          return;
+          return look(o, inside ? lerp(GAU[i3 + 2] > .4 ? .16 : .5, .65, r) * lift : 0, r * (isObject(k) ? .75 : 0), 0, 1.8);
         }
-        let a;                                          // the simulation, right
-        if (k === KX) {
-          const h = pose.held, g = .022; a = h[3];
-          boxEdge(SC.b[i3], h[0] - g, h[1] - g, h[2] - g, h[0] + PACK.l + g, h[1] + PACK.w + g, h[2] + PACK.h + g, q);
-        } else a = sceneAt(i, true, shift, pose, q);
-        local(o, q[0], q[1], q[2], fR);
-        let r = 0;
-        if (lr > 0) { const sc = D / (D - o[2]), d = Math.hypot(W / 2 + o[0] * sc * unit - lx, H / 2 - o[1] * sc * unit - ly); r = 1 - smooth((d - lr * .55) / (lr * .45)); }
-        o[3] = (.44 + .2 * r) * a * (1 + .4 * foc[2]); o[4] = Math.max(isObject(k) || k === KX ? .75 : 0, .85 * r); o[5] = 0; o[6] = 1.6; o[7] = 0;
+        if (c === 1) {
+          if (k === KX) {                               // collision boxes around a few packs and the carried one
+            const n = Math.floor(SC.b[i3 + 1] * 4), gp = .016;
+            let x0, y0, z0;
+            if (n < 3) { x0 = BELT[BOXED[n]][0]; y0 = BELT[BOXED[n]][1]; z0 = LINE.top; } else { x0 = still.held[0]; y0 = still.held[1]; z0 = still.held[2]; }
+            boxEdge(SC.b[i3], x0 - gp, y0 - gp, z0 - gp, x0 + PACK.l + gp, y0 + PACK.w + gp, z0 + PACK.h + gp, q);
+            local(o, q[0], q[1], q[2], fr[1]); return look(o, .45 * lift, .9, 0, 1.4);
+          }
+          const a = sceneAt(i, true, 0, still, q);
+          local(o, q[0], q[1], q[2], fr[1]);
+          return look(o, .58 * a * lift, isObject(k) ? .78 : 0, 0, 1.8);
+        }
+        const second = ((i / 3) | 0) & 1, pose = second ? pB : pA, A = second ? ARM_B : ARM_A;
+        if (k === KX) {                                 // each arm's path to the crate, green as the pack arrives
+          const u = frac(SC.b[i3] + T * .3); arcAt(u, 0, 0, q, A); local(o, q[0], q[1], q[2], fr[2]);
+          return look(o, .65 * smooth(u / .06) * smooth((1 - u) / .06) * lift, .3 * (1 - u), .95 * smooth((u - .25) / .6), 1.9, 1);
+        }
+        const a = sceneAt(i, true, shift, pose, q);
+        local(o, q[0], q[1], q[2], fr[2]);
+        look(o, (k === KA ? .7 : .55) * a * lift, isObject(k) ? .78 : 0, 0, k === KA ? 2.1 : 1.8);   // the arms stand out
       },
     };
   }
@@ -696,8 +739,32 @@
         for (let i = 0; i < L.pts.length; i += 3) { g.beginPath(); g.arc(pad + w / 2 + L.pts[i] * h, pad + h / 2 - L.pts[i + 1] * h, .95, 0, 6.2832); g.fill(); }
       };
       draw();
-      let tm = 0; addEventListener('resize', () => { clearTimeout(tm); tm = setTimeout(draw, 150); });
+      let tm = 0; addEventListener('resize', () => { clearTimeout(tm); tm = setTimeout(() => { draw(); drawFigs(); }, 150); });
     });
+    // the three figures, as still point clouds
+    const figs = $$('.fig--cloud');
+    const drawFigs = () => {
+      if (!figs.length) return;
+      W = innerWidth; H = innerHeight; asp = W / H; unit = H / 2; measure(); ws.prep();
+      const d = Math.min(devicePixelRatio || 1, 2);
+      const pads = cvs.map((cv, c) => {
+        const r = figs[c].getBoundingClientRect(); cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d);
+        const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); return { g, r };
+      });
+      for (let i = 0; i < N - ws.nD; i++) {
+        ws.at(i, o); if (o[3] < .01) continue;
+        const pad = pads[i % 3], r = pad.r; toScreen(o, ws.frames[i % 3]);
+        const x = SXv - r.left, y = SYv - r.top; if (x < 0 || y < 0 || x > r.width || y > r.height) continue;
+        const c = [0, 1, 2].map(k => Math.round(lerp(lerp(cols[0][k], cols[1][k], o[4]), cols[2][k], o[5])));
+        pad.g.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${Math.min(1, o[3] * 1.3 * CFG.intensity)})`;
+        pad.g.beginPath(); pad.g.arc(x, y, .9, 0, 6.2832); pad.g.fill();
+      }
+    };
+    if (!figs.length) return;
+    fillTables(); SC = buildScene(N);
+    const ws = worldsStage(), o = new Float32Array(8), cols = [CFG.colors.ink, CFG.colors.orange, CFG.colors.green].map(h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)));
+    const cvs = figs.map(el => { const cv = document.createElement('canvas'); cv.className = 'mu-fig-still'; cv.setAttribute('aria-hidden', 'true'); el.appendChild(cv); return cv; });
+    drawFigs();
   }
 
   if (reduce) return still();
@@ -749,10 +816,9 @@
     resize();
     LOGO_ALL = logoPoints(img, N, false); LOGO_MU = logoPoints(img, N, true);
     const order = Array.from({ length: N }, (_, i) => i).sort(() => rnd() - .5);
+    fillTables();
     for (let j = 0; j < N; j++) {
-      RANK[j] = order[j]; RN[2 * j] = rnd(); RN[2 * j + 1] = rnd(); DEL[j] = .1 + rnd() * .9;
-      DUST[3 * j] = rnd() * 2.3 - 1.15; DUST[3 * j + 1] = rnd() * 2.3 - 1.15; DUST[3 * j + 2] = rnd() * 1.4 - 1;
-      GAU[3 * j] = gauss(); GAU[3 * j + 1] = gauss(); GAU[3 * j + 2] = gauss();
+      RANK[j] = order[j]; DEL[j] = .1 + rnd() * .9;
       P[3 * j] = (rnd() * 2 - 1) * asp * 1.5; P[3 * j + 1] = (rnd() * 2 - 1) * 1.5; P[3 * j + 2] = rnd() * 1.6 - 1.2;
     }
     SC = buildScene(N); projectVideo();
@@ -769,12 +835,12 @@
     }
   }
 
-  /* where the reading is: 0 = opening, 1 = film and backers, ... 7 = contact; fractions are hand-overs */
+  /* where the reading is: 0 = opening, 1 = backers, ... 7 = contact; fractions are hand-overs */
   function stageCoord() {
     // a hand-over starts as a section comes up from the bottom and ends before its heading reaches the middle
     const m = scrollY + H * .5, h = H * .25;
-    const B = [rects.film, rects.vision, rects.problem, rects.how, rects.worlds, rects.who, rects.close].map(r => r ? r.y - H * .15 : 1e9);
-    B[0] = Math.max(B[0] + H * .25, H * .5 + h + 1);  // the logo holds together until it nears the top, as the film arrives
+    const B = [rects.trust, rects.vision, rects.problem, rects.how, rects.worlds, rects.who, rects.close].map(r => r ? r.y - H * .15 : 1e9);
+    B[0] = Math.max(B[0], H * .5 + h + 1);           // never handed over on arrival
     let q = 0;
     for (let s = 0; s < B.length; s++) {
       if (m >= B[s] + h) q = s + 1;
