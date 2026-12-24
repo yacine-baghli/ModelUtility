@@ -43,29 +43,21 @@
   }
   if (!('IntersectionObserver' in window)) return;
 
-  /* highlight the section being read */
-  const links = $$('.outline a[href^="#"]');
-  const byId = new Map(links.map(a => [a.getAttribute('href').slice(1), a]));
-  const spy = new IntersectionObserver(entries => {
-    for (const e of entries) {
-      if (!e.isIntersecting) continue;
-      links.forEach(a => a.classList.remove('on'));
-      const a = byId.get(e.target.id);
-      if (a) a.classList.add('on');
-    }
+  /* highlight Contact while its section is in view */
+  const contact = document.querySelector('.outline a[href="#contact"]');
+  const spy = new IntersectionObserver(([entry]) => {
+    contact.classList.toggle('on', entry.isIntersecting);
   }, { rootMargin: '-45% 0px -50% 0px' });
-  $$('main section[id], .close').forEach(s => spy.observe(s));
+  spy.observe(document.querySelector('#contact'));
 
   /* let things arrive as they are reached */
   if (reduce) return;
-  const items = $$('.brand, .hero h1, .lede, .hero .cta, .trust h2, .backers, .band h2, .sub, .vs, .take, .note, .trio li, .pipe li, .panel, .tag-note, .who, .close h2, .pilot');
+  const items = $$('.brand, .hero h1, .hero .cta, .band h2, .backers, .intro p, .close h2, .pilot');
   const show = new IntersectionObserver(entries => {
     for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); show.unobserve(e.target); }
   }, { rootMargin: '0px 0px -6% 0px' });
   items.forEach(el => {
     el.classList.add('rv');
-    const sib = el.parentElement ? [...el.parentElement.children].indexOf(el) : 0;
-    if (el.matches('.trio li, .pipe li, .panel, .who')) el.style.transitionDelay = (sib * 90) + 'ms';
     show.observe(el);
   });
 })();

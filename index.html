@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Model Utility · Turning real-world videos into robot training environments</title>
-<meta name="description" content="Robots will learn like agents did, by acting and being rewarded, not from demos. Model Utility turns real-world video into the RL environments that make that possible at scale.">
+<meta name="description" content="Human demos don't scale. Simulation RL environments do.">
 <meta name="theme-color" content="#f3efe7">
 <meta property="og:title" content="Model Utility · Turning real-world videos into robot training environments">
-<meta property="og:description" content="Robots will learn like agents did, by acting and being rewarded, not from demos. Model Utility turns real-world video into the RL environments that make that possible at scale.">
+<meta property="og:description" content="Human demos don't scale. Simulation RL environments do.">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://modelutility.vercel.app/">
-<meta property="og:image" content="https://modelutility.vercel.app/media/og.png">
+<meta property="og:url" content="https://www.modelutility.com/">
+<meta property="og:image" content="https://www.modelutility.com/media/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Model Utility. Turning real-world videos into robot training environments.">
@@ -32,10 +32,6 @@
     <img class="logo" src="media/mu-logo.png" alt="" width="45" height="28">
   </a>
   <nav class="outline" aria-label="Sections">
-    <a href="#vision">Vision</a>
-    <a href="#problem">The problem</a>
-    <a href="#how">How it works</a>
-    <a href="#who">Who it is for</a>
     <a href="#contact">Contact</a>
   </nav>
   <a class="btn btn--small" href="#contact">Request a pilot</a>
@@ -49,7 +45,6 @@
     <div class="hero-intro">
     <p class="brand"><span>Model Utility</span></p>
     <h1>Turning <span class="nb">real-world</span> videos into <em>robot training environments.</em></h1>
-    <p class="lede">Robots will learn like agents did, <em>by acting and being rewarded</em>, not from demos. Model Utility turns real-world video into the <em>RL environments</em> that make that possible at scale.</p>
     <p class="cta">
       <a class="btn" href="#contact">Request a pilot</a>
     </p>
@@ -74,106 +69,12 @@
   </div>
 </section>
 
-<!-- ───────────────────────── vision ───────────────────────── -->
-<section class="band band--c" id="vision" aria-labelledby="vision-h">
+<section class="band intro" aria-labelledby="intro-h">
   <div class="wrap">
-    <h2 id="vision-h">Agents learned by doing.<br>Robots are next.</h2>
-    <div class="scene" data-scene="vision" role="img" aria-label="Illustration: many attempts wander towards one goal; the ones that reach it light up green, the way a policy learns from reward."></div>
-    <table class="vs">
-      <caption class="sr">How computer-use agents learned, and how robots will</caption>
-      <thead>
-        <tr><td></td><th scope="col">Computer-use agents</th><th scope="col">Robots</th></tr>
-      </thead>
-      <tbody>
-        <tr><th scope="row">Not trained on</th><td>Demos of clicks</td><td>Demos of motions</td></tr>
-        <tr><th scope="row">Learn by</th><td>Acting in a computer</td><td>Acting in a physics sim</td></tr>
-        <tr><th scope="row">Rewarded on</th><td>Task success</td><td>Task success</td></tr>
-        <tr><th scope="row">Key infrastructure</th><td>VM sandboxes</td><td>RL environments</td></tr>
-      </tbody>
-    </table>
-    <p class="take">Human demos don’t scale. <em>RL environments</em> <span class="nb">(interaction + reward)</span> do.</p>
-    <p class="note">Every robot demo needs a person, a robot and hours of teleoperation, so data grows with headcount. Interaction plus reward grows with compute: once the environment exists, a model can run millions of attempts and learn from each one.</p>
-  </div>
-</section>
-
-<!-- ───────────────────────── the problem ───────────────────────── -->
-<section class="band band--alt band--c" id="problem" aria-labelledby="problem-h">
-  <div class="wrap">
-    <h2 id="problem-h">Robot models are general. Every deployment is specific.</h2>
-    <p class="sub">Every real deployment needs adapting to a specific task, robot, set of objects and site. Today there are three ways to do that, and each one is expensive.</p>
-    <ol class="trio">
-      <li><div class="scene scene--card" aria-hidden="true"></div><span class="num">01</span><h3>Real-world data is slow and costly</h3></li>
-      <li><div class="scene scene--card" aria-hidden="true"></div><span class="num">02</span><h3>Physical trials are hard to repeat</h3></li>
-      <li><div class="scene scene--card" aria-hidden="true"></div><span class="num">03</span><h3>Simulations are built by hand</h3></li>
-    </ol>
-    <p class="take">The gap between general intelligence and reliable deployment is <em>where we sit.</em></p>
-  </div>
-</section>
-
-<!-- ───────────────────────── how it works ───────────────────────── -->
-<section class="band band--c" id="how" aria-labelledby="how-h">
-  <div class="wrap">
-    <h2 id="how-h">Video in. Trainable environment out.</h2>
-    <div class="scene" data-scene="how" role="img" aria-label="Illustration: one packing line, shown the way each step below sees it: video frames, a 3D point cloud, physics outlines, the reward, then many copies training at once."></div>
-    <ol class="pipe" aria-describedby="harness-note">
-      <li><span class="num">01</span><h3>Video</h3><p>Egocentric capture</p></li>
-      <li><span class="num">02</span><h3>3D</h3><p>Scene geometry</p></li>
-      <li class="in-loop"><span class="num">03</span><h3>Physics</h3><p>Robot, objects, contact</p></li>
-      <li class="in-loop"><span class="num">04</span><h3>Rewards</h3><p>Success checks, resets</p></li>
-      <li class="is-out"><span class="num">05</span><h3>RL</h3><p>Post-train, evaluate, recalibrate</p></li>
-    </ol>
-    <p class="sr" id="harness-note">Steps three and four run inside the harness, which calibrates and validates the environment.</p>
-    <p class="take">An environment a team can <em>post-train and evaluate on</em>, not just a visual copy of the scene.</p>
-    <div class="notes">
-      <p class="note"><b>The harness is our core.</b> It calibrates the simulation against the real video so it behaves like the real scene, and validates that tasks, rewards and resets work before a customer trains on it.</p>
-      <p class="note"><b>Built on existing simulators</b> such as MuJoCo and Isaac Lab. Our value is automating the engineering around them.</p>
-    </div>
-  </div>
-</section>
-
-<!-- ───────────────────────── same task, two worlds ───────────────────────── -->
-<section class="band band--alt band--c" id="worlds" aria-labelledby="worlds-h">
-  <div class="wrap">
-    <h2 id="worlds-h">Same task, two worlds.</h2>
-    <div class="tri" role="group" aria-label="One packing line, three times: on video, as geometry with physics, and in simulation with two robot arms">
-      <figure class="panel">
-<div class="fig fig--cloud" role="img" aria-label="The packing line as a raw point cloud, cropped like a frame of video filmed from a worker’s eyes. Moving the cursor over it reveals the geometry rebuilt from it."></div>
-        <figcaption><b>Real.</b> Egocentric video of the work</figcaption>
-      </figure>
-      <figure class="panel">
-<div class="fig fig--cloud" role="img" aria-label="The same packing line rebuilt in 3D: clean outlines of the conveyor, crates and robot arm, with the packs, in orange, as physical objects."></div>
-        <figcaption><b>Rebuilt.</b> The scene in 3D, with physics</figcaption>
-      </figure>
-      <figure class="panel">
-<div class="fig fig--cloud" role="img" aria-label="The same packing line in simulation: the belt runs and two robot arms take turns placing packs in the crate; each placed pack lights its path in green."></div>
-        <figcaption><b>Simulated.</b> Same task, two robot arms</figcaption>
-      </figure>
-    </div>
-    <p class="tag-note">Illustrative concept</p>
-    <p class="take">Grounded in real workspaces. <em>Generated at scale.</em></p>
-  </div>
-</section>
-
-<!-- ───────────────────────── who it is for ───────────────────────── -->
-<section class="band band--c" id="who" aria-labelledby="who-h">
-  <div class="wrap">
-    <h2 id="who-h">We help robot intelligence adapt to the real world.</h2>
-    <div class="scene" data-scene="who" role="img" aria-label="Illustration: many training environments side by side; one made to measure for a deployment, or many varied ones for an AI lab."></div>
-    <div class="duo">
-      <div class="who who--first">
-        <p class="tag">Start here</p>
-        <h3>Robotics deployment companies</h3>
-        <p>Adapting robots to each customer’s tasks, objects and workspaces</p>
-        <p class="need">Need: custom environments that speed up deployment</p>
-      </div>
-      <div class="who">
-        <p class="tag">Next</p>
-        <h3>AI labs</h3>
-        <p>Training and post-training robot foundation models</p>
-        <p class="need">Need: diverse, physics-grounded environments at scale</p>
-      </div>
-    </div>
-    <p class="take">We are starting with <em>design partnerships</em> with robotics deployment startups.</p>
+    <h2 id="intro-h">Agents learned by doing. <span>Robots are next.</span></h2>
+    <p>Human demos don't scale. <em>Simulation RL environments do.</em></p>
+    <p>Every new training task still requires specialized simulation engineering. <span>We replace it with an automated pipeline: video in, trainable environment out.</span></p>
+    <p>Foundation models give robots intelligence. <span>We give them environments to learn how to use it.</span></p>
   </div>
 </section>
 
@@ -186,7 +87,7 @@
     <div class="pilot">
       <div class="pilot-intro">
         <h3>Request a pilot</h3>
-        <p>Tell us about your robot, the task and the site, and we will scope a pilot with you.</p>
+        <p>Tell us about your robot, the task and the site.</p>
         <p class="pilot-alt">Prefer to write? <a href="mailto:contact@modelutility.com?subject=Hello%20Model%20Utility">contact@modelutility.com</a></p>
       </div>
       <!-- Each request is emailed to contact@modelutility.com by FormSubmit (formsubmit.co): main.js posts to data-endpoint.
