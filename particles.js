@@ -5,7 +5,8 @@
 (() => {
   'use strict';
   const canvas = document.querySelector('.mu-field');
-  if (!canvas) return;
+  const art = document.querySelector('.hero-art');
+  if (!canvas || !art) return;
 
   /* ───────────── settings ─────────────
      Change them here, with window.MU_FIELD = { density: .6, ... } set before this script,
@@ -48,7 +49,7 @@
   const X = px => (px - W / 2) / unit, Y = py => (H / 2 - py) / unit;
   const rects = {};
   const ONE = {
-    hero: '.hero', intro0: '.hero-intro', brandText: '.brand span', h1: '.hero h1', cta: '.hero .cta', trust: '.trust',
+    hero: '.hero', art: '.hero-art',
     close: '.close', intro: '.pilot-intro', pilot: '.pilot',
   };
   /* the particles fade behind these, so that text stays easy to read */
@@ -148,30 +149,12 @@
     }
     return { pts, aspect: bw / bh, fill: m / (bw * bh) };
   }
-  /* The Mμ sits below the headline. On wide screens the μ also fits under the pilot text. */
+  /* The same grid cell positions the animated and still logos. */
   function heroSpot(o) {
-    const h1 = rects.h1, cta = rects.cta;
-    if (!h1 || !cta) { o.h = H * .4; o.cx = W * .75; o.cy = H * .45; return; }
-    // centre the logo in the space below the headline, clear of the button
-    const intro = rects.intro0, bottom = intro ? intro.y + intro.h : cta.y + cta.h + 200;
-    if (W > 900) {
-      const w = clamp(W * .3, 280, 500), right = cta.x + cta.w + Math.min(W * .035, 60);
-      o.h = Math.min(w / LOGO_ALL.aspect, (bottom - h1.y - h1.h) * .8); o.cx = right - o.h * LOGO_ALL.aspect / 2;
-      o.cy = (h1.y + h1.h + bottom) / 2;
-    } else {
-      // The hero uses svh, so its height stays stable as the browser bars hide on phones.
-      const ar = LOGO_ALL.aspect, want = Math.min(W * .62, 320) / ar, b = rects.brandText;
-      const room = bottom - (cta.y + cta.h) - 24;
-      if (room >= Math.min(want, 110)) {
-        o.h = Math.min(room, want); o.cx = W / 2; o.cy = cta.y + cta.h + 12 + room / 2;
-      } else {
-        // On short screens, fit the logo beside the name.
-        const top = rects.hero.y + 12, limit = h1.y - 12;
-        const right = cta.x + cta.w + 12, w = Math.min(right - (b.x + b.w) - 16, W * .45);
-        o.h = Math.min(w / ar, limit - top); o.cx = right - o.h * ar / 2;
-        o.cy = clamp(b.y + b.h / 2, top + o.h / 2, limit - o.h / 2);
-      }
-    }
+    const r = rects.art;
+    o.h = r.w / LOGO_ALL.aspect;
+    o.cx = r.x + r.w / 2;
+    o.cy = r.y + r.h / 2;
   }
   function contactSpot(o) {
     const intro = rects.intro, pilot = rects.pilot;
@@ -207,27 +190,26 @@
   /* ───────────── fallback: no WebGL, or the visitor asked for less motion → a still, dotted logo ───────────── */
   function still() {
     canvas.remove();
-    const hero = $('.hero');
-    if (!hero) return;
     const c = document.createElement('canvas');
-    c.className = 'mu-field-still'; c.setAttribute('aria-hidden', 'true');
-    hero.prepend(c);
+    c.className = 'mu-field-still';
+    art.appendChild(c);
     loadLogo(img => {
       let L;
-      try { L = logoPoints(img, small ? 1200 : 2400, false); LOGO_ALL = L; } catch (e) { c.remove(); return; }   // a page opened from disk cannot read the logo's pixels
+      try { L = logoPoints(img, small ? 1200 : 2400, false); } catch (e) { c.remove(); return; }
       const draw = () => {
-        W = innerWidth; H = innerHeight; unit = H / 2; measure();
-        const s = {}; heroSpot(s);
-        const hr = rects.hero, pad = 8, h = s.h, w = h * L.aspect, d = Math.min(devicePixelRatio || 1, 2);
-        Object.assign(c.style, { left: (s.cx - w / 2 - pad - hr.x) + 'px', top: (s.cy - h / 2 - pad - hr.y) + 'px', width: (w + 2 * pad) + 'px', height: (h + 2 * pad) + 'px' });
-        c.width = Math.round((w + 2 * pad) * d); c.height = Math.round((h + 2 * pad) * d);
+        const w = art.clientWidth, h = art.clientHeight, d = Math.min(devicePixelRatio || 1, 2);
+        c.width = Math.round(w * d); c.height = Math.round(h * d);
         const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0);
         g.fillStyle = CFG.colors.ink; g.globalAlpha = .5 * CFG.intensity;
-        for (let i = 0; i < L.pts.length; i += 3) { g.beginPath(); g.arc(pad + w / 2 + L.pts[i] * h, pad + h / 2 - L.pts[i + 1] * h, .95, 0, 6.2832); g.fill(); }
+        const scale = Math.min(w / L.aspect, h) - 2;
+        for (let i = 0; i < L.pts.length; i += 3) {
+          g.beginPath();
+          g.arc(w / 2 + L.pts[i] * scale, h / 2 - L.pts[i + 1] * scale, .95, 0, 6.2832);
+          g.fill();
+        }
       };
       draw();
-      if (document.fonts) document.fonts.ready.then(draw);
-      let tm = 0; addEventListener('resize', () => { clearTimeout(tm); tm = setTimeout(draw, 150); });
+      addEventListener('resize', draw);
     });
   }
 
@@ -297,11 +279,11 @@
     }
   }
 
-  /* 0 = opening logo, 1 = background, 2 = closing logo.
-     Blend as each section boundary scrolls from 90% to 40% of the viewport. */
+  /* Keep the logo intact on load even when the next section is already visible. */
   function stageCoord() {
-    const blend = r => clamp((scrollY + H * .9 - r.y) / (H * .5), 0, 1);
-    return blend(rects.trust) + (W > 900 ? blend(rects.close) : 0);
+    const opening = clamp((scrollY / rects.hero.h - .07) / .52, 0, 1);
+    const closing = W > 900 ? clamp((scrollY + H * .9 - rects.close.y) / (H * .5), 0, 1) : 0;
+    return opening * (1 + closing);
   }
 
   const oA = new Float32Array(6), oB = new Float32Array(6);
