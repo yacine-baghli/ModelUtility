@@ -53,7 +53,7 @@
     close: '.close', intro: '.pilot-intro', pilot: '.pilot',
   };
   /* the particles fade behind these, so that text stays easy to read */
-  const MASKED = '.brand, .hero h1, .hero .cta, .band h2, .backers li, .intro p, .close h2, .pilot-intro, .pilot-form, .foot';
+  const MASKED = '.brand, .hero h1, .hero .cta, .intro h2, .intro p, .close h2, .pilot-intro, .pilot-form, .foot';
   let lines = new Float32Array(0), nLines = 0;
   const pageRect = el => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top + scrollY, w: r.width, h: r.height }; };
   function measure() {
@@ -158,9 +158,9 @@
   }
   function contactSpot(o) {
     const intro = rects.intro, pilot = rects.pilot;
-    o.h = clamp(intro.w * .5, 150, 250);
     const free = pilot.y + pilot.h - (intro.y + intro.h);
-    o.cx = intro.x + intro.w * .4; o.cy = intro.y + intro.h + clamp(free * .5, o.h * .6, 230);
+    o.h = Math.min(intro.w * .5, Math.max(0, free) * .86, 250);
+    o.cx = intro.x + intro.w * .4; o.cy = intro.y + intro.h + Math.min(free * .5, 230);
   }
   function logoStage(spotFn, L, push, radius) {
     const f = frame(), spot = { cx: 0, cy: 0, h: 1 }, spark = new Uint8Array(N);
@@ -209,6 +209,7 @@
         }
       };
       draw();
+      art.classList.add('rendered');
       addEventListener('resize', draw);
     });
   }
@@ -282,7 +283,8 @@
   /* Keep the logo intact on load even when the next section is already visible. */
   function stageCoord() {
     const opening = clamp((scrollY / rects.hero.h - .07) / .52, 0, 1);
-    const closing = W > 900 ? clamp((scrollY + H * .9 - rects.close.y) / (H * .5), 0, 1) : 0;
+    // The compact landscape grid has no space for a second mark below the email.
+    const closing = W > 900 && rects.pilot.h ? clamp((scrollY + H * .9 - rects.close.y) / (H * .5), 0, 1) : 0;
     return opening * (1 + closing);
   }
 
@@ -356,7 +358,7 @@
   }
 
   function start() {
-    if (raf || document.hidden) return;
+    if (raf || document.hidden || gl.isContextLost()) return;
     last = performance.now(); raf = requestAnimationFrame(step);
   }
   function stop() { cancelAnimationFrame(raf); raf = 0; }
@@ -366,6 +368,7 @@
 
   loadLogo(img => {
     try { build(img); } catch (e) { canvas.remove(); return; }   // e.g. a page opened from disk, which cannot read the logo's pixels
+    art.classList.add('rendered');
     addEventListener('resize', remeasure);
     addEventListener('load', remeasure);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(remeasure);
@@ -380,7 +383,10 @@
     document.addEventListener('mouseout', e => { if (!e.relatedTarget) mIn = false; });
     addEventListener('blur', () => { mIn = false; });
     document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else start(); });
-    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); stop(); canvas.style.display = 'none'; });
+    canvas.addEventListener('webglcontextlost', () => {
+      stop();
+      art.classList.remove('rendered');
+    });
     window.__muField = { stats: () => ({ particles: N, drawn: M, msPerFrame: +ms.toFixed(2), stage: +stageCoord().toFixed(2), frames, lagPx: +(lag * unit).toFixed(1) }) };
     start();
   });
