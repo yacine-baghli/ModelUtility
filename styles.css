@@ -102,7 +102,7 @@ h1 { font-size: min(5.15vw, clamp(42px, 8.9vh, 63px)); line-height: 1.04; letter
   padding-block: var(--section-space); gap: var(--section-space);
 }
 .close h2 { font-size: clamp(32px, min(3.6vw, 5.5vh), 48px); line-height: 1.1; }
-.close h2 em { color: #f0531a; }
+.close h2 em { display: inline-block; color: #f0531a; }
 
 /* request a pilot */
 .pilot {
@@ -201,7 +201,7 @@ main, .close > .wrap { position: relative; z-index: 1; }
   .intro p { margin-top: clamp(7px, 2svh - 5px, 14px); font-size: clamp(14px, min(4vw, 2.25svh), 16px); line-height: 1.4; }
   .intro h2 + p { font-size: clamp(18px, 2.6svh, 22px); }
 
-  .close h2 { font-size: clamp(19px, min(6.7vw, 3.3svh), 32px); }
+  .close h2 { font-size: clamp(19px, min(6.5vw, 3.3svh), 32px); }
   .pilot { grid-template-columns: minmax(0, 1fr); gap: var(--section-space); }
   .pilot-intro h3 { font-size: clamp(21px, 3.4svh, 26px); }
   .pilot-intro p, .pilot-intro .pilot-alt { margin-top: clamp(3px, 2svh - 9px, 7px); font-size: clamp(14px, 2.2svh, 15px); line-height: 1.4; }
@@ -252,7 +252,7 @@ main, .close > .wrap { position: relative; z-index: 1; }
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--section-space) var(--pad);
     align-content: center;
   }
-  .close h2 { align-self: end; font-size: clamp(19px, min(3.4vw, 5.5svh), 32px); }
+  .close h2 { align-self: end; font-size: clamp(18px, min(3.25vw, 5.5svh), 32px); }
   .pilot { display: contents; }
   .pilot-intro h3 { font-size: clamp(21px, 6svh, 28px); }
   .pilot-intro p, .pilot-intro .pilot-alt { margin-top: 5px; line-height: 1.35; font-size: 14px; }
