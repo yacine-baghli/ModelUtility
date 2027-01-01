@@ -49,6 +49,13 @@ async function check(engine) {
     });
     await page.goto(site);
     await page.evaluate(() => document.fonts.ready);
+    // A resize can hide a stretched logo on the initial page load.
+    const logo = page.locator('.hero-art.rendered .mu-field-still');
+    assert.ok(await logo.evaluate(canvas => {
+      const scale = Math.min(devicePixelRatio, 2);
+      return canvas.width === Math.round(canvas.clientWidth * scale)
+        && canvas.height === Math.round(canvas.clientHeight * scale);
+    }), engine.name() + ' initial logo size');
     for (const size of sizes) {
       const [width, height] = size.split('x').map(Number);
       await page.setViewportSize({ width, height });

@@ -151,7 +151,6 @@ main, .close > .wrap { position: relative; z-index: 1; }
 @media (max-width: 1100px) {
   .intro .wrap { grid-template-columns: 36% 1fr; }
   .intro h2 { font-size: 3.05vw; }
-  .intro p span { display: inline; }
   .intro h2 + p { font-size: max(20px, 1.9vw); }
 }
 @media (max-width: 900px) {
@@ -159,7 +158,7 @@ main, .close > .wrap { position: relative; z-index: 1; }
   .intro .wrap { display: block; }
   .intro h2 { font-size: clamp(26px, 4.5vw, 36px); }
   .intro p { max-width: 37em; margin: 14px auto 0; text-wrap: balance; }
-  .intro h2 span { display: inline; }
+  .intro span { display: inline; }
   .intro h2 + p { font-size: 22px; }
   .close h2 { font-size: clamp(26px, 3.6vw, 32px); }
   .pilot { gap: 32px; }
@@ -280,5 +279,5 @@ main, .close > .wrap { position: relative; z-index: 1; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .rv { opacity: 1; transform: none; transition: none; }
-  .btn { transition: none; }
+  .btn, .outline a { transition: none; }
 }

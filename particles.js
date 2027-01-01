@@ -210,6 +210,7 @@
       };
       draw();
       art.classList.add('rendered');
+      addEventListener('load', draw);  // The logo can load before the grid has its final size.
       addEventListener('resize', draw);
     });
   }
