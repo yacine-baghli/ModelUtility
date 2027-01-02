@@ -53,7 +53,7 @@
     close: '.close', intro: '.pilot-intro', pilot: '.pilot',
   };
   /* the particles fade behind these, so that text stays easy to read */
-  const MASKED = '.brand, .hero h1, .hero .cta, .intro h2, .intro p, .close h2, .pilot-intro, .pilot-form, .foot';
+  const MASKED = '.brand, .hero h1, .hero .cta, .intro h2, .intro p, .close h2, .pilot-intro, .pilot-form, .pilot-status, .foot';
   let lines = new Float32Array(0), nLines = 0;
   const pageRect = el => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top + scrollY, w: r.width, h: r.height }; };
   function measure() {

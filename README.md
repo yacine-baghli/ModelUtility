@@ -19,14 +19,14 @@ Settings are at the top of the file (`density`, `intensity`, `motion`, colours),
 a still dotted logo. There are fewer particles on phones and slower machines, and they stop when
 the tab is hidden.
 
-The "Request a pilot" form emails each request to contact@modelutility.com through FormSubmit
-(formsubmit.co), a free relay: `main.js` posts the form to its `data-endpoint`, and the reply-to is the
-visitor's address, so "Reply" answers them. A failed request keeps the entered values and the
-send button becomes available again after a 20-second timeout. FormSubmit needs a
-one-time "Activate Form" click in the first email it sends to contact@modelutility.com, and one per site
-address it is used from. A hidden field catches robots. `tools/pilot-form.gs` is an alternative that sends
-through your own Gmail instead (setup steps at the top of the file): to switch, put its web app URL in
-`data-endpoint`.
+The pilot form prepares an email to contact@modelutility.com. Visitors press Send in their email app,
+or use **Copy request** to paste their details into webmail. The form keeps the original text and
+offers a selectable copy if clipboard access is unavailable or the draft is too long for a mail link.
+
+For automatic delivery, authorize and deploy `tools/pilot-form.gs` in the Model Utility Google Workspace.
+Follow the steps at the top of that file and add the resulting web app URL as the form's `data-endpoint`.
+Keep the `mailto:` action for browsers with JavaScript turned off. The form clears only after the sender
+confirms acceptance. A failed request or a 20-second timeout makes the draft and copy options available.
 
 ## Preview and check
 
@@ -35,6 +35,7 @@ Opening the page from disk can prevent the browser from reading the logo pixels.
 or when JavaScript is disabled, a static logo fills the same space.
 
 With Playwright and its Chromium and WebKit browsers installed, run `node tools/check.cjs`.
-It checks both sections at 42 viewport sizes, follows the navigation links and simulates
-an unsuccessful submission followed by a successful retry. It intercepts form submissions
-locally. No email is sent. The site deploys to Vercel from this repository.
+It checks both sections at 42 viewport sizes, follows the navigation links, inspects the prepared
+email and tests copying and manual selection. It simulates both a failed and a successful sender
+response. Tests run locally without opening an email app, sending email or writing to the system
+clipboard. The site deploys to Vercel from this repository.

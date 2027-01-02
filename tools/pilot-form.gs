@@ -1,12 +1,13 @@
 /* Model Utility: the "Request a pilot" form, sent through Gmail to contact@modelutility.com.
-   An alternative to the FormSubmit relay the site uses now: set data-endpoint to this script's URL to switch.
+   The site opens a draft unless the form has a data-endpoint for an authorized sender.
 
    This runs in Google Apps Script, not on the website. To put it in place:
    1. Signed in to the Model Utility Google account, open https://script.google.com and make a new project.
    2. Replace the code in Code.gs with this file, and save.
    3. Deploy > New deployment > type "Web app". Execute as: Me. Who has access: Anyone. Deploy.
    4. Allow it to "send email as you" when Google asks.
-   5. Copy the web app URL (it ends in /exec) into data-endpoint on the form in index.html.
+   5. Add data-endpoint="https://script.google.com/macros/s/DEPLOYMENT_ID/exec" to the form in index.html,
+      using the web app URL from step 3. Leave the mailto action in place for the fallback.
    After changing this code, use Deploy > Manage deployments > edit > new version, so the URL stays the same. */
 
 const TO = 'contact@modelutility.com';

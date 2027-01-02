@@ -31,17 +31,41 @@ async function check(engine) {
   try {
     const page = await browser.newPage({ reducedMotion: 'reduce', serviceWorkers: 'block' });
     const errors = [], requests = [];
+    let automatic = false;
+    // Capture drafts and copies here. Never launch a mail app or use the system clipboard.
+    await page.addInitScript(() => {
+      window.drafts = [];
+      document.addEventListener('click', e => {
+        const link = e.target.closest('a[href^="mailto:"]');
+        if (link) { e.preventDefault(); window.drafts.push(link.href); }
+      });
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: async text => {
+          if (window.denyCopy) throw new Error('Unavailable');
+          window.copied = text;
+        } },
+      });
+    });
     page.on('pageerror', error => errors.push(error.message));
     await page.route('**/*', route => {
       const req = route.request(), url = new URL(req.url());
-      if (req.method() === 'POST' && url.href === 'https://formsubmit.co/ajax/contact@modelutility.com') {
-        requests.push(req.postDataJSON());
-        const success = requests.length > 1;
-        return route.fulfill({ status: success ? 200 : 503, json: { success }, headers: { 'Access-Control-Allow-Origin': site } });
+      if (req.method() === 'POST') {
+        if (url.href !== site + '/test-send') {
+          errors.push('Unexpected POST');
+          return route.abort();
+        }
+        requests.push(Object.fromEntries(new URLSearchParams(req.postData())));
+        const ok = requests.length > 1;
+        return route.fulfill({ status: ok ? 200 : 503, json: { ok } });
       }
       if (req.method() !== 'GET') return route.abort();
       if (url.origin === site) {
-        const file = url.pathname === '/' ? 'index.html' : url.pathname;
+        if (url.pathname === '/') {
+          const html = require('node:fs').readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+          const body = html.replace(/ data-endpoint="[^"]*"/, '').replace('<form ', automatic ? '<form data-endpoint="/test-send" ' : '<form ');
+          return route.fulfill({ contentType: 'text/html', body });
+        }
+        const file = url.pathname;
         return route.fulfill({ path: path.join(__dirname, '..', file) });
       }
       if (['fonts.googleapis.com', 'fonts.gstatic.com'].includes(url.hostname)) return route.continue();
@@ -69,19 +93,59 @@ async function check(engine) {
       - document.querySelector('.bar').getBoundingClientRect().bottom) <= 1));
 
     const send = page.locator('button[type=submit]');
+    const copy = page.getByRole('button', { name: 'Copy request' });
+    const status = page.getByRole('status');
+    const name = 'Renée A & B', company = 'Lab + Robotics #1', email = 'user+test@example.test';
+    const more = 'Pick & place / 50%?\nTwo goals + one scene.';
+    const fill = async () => {
+      await page.fill('#f-name', name);
+      await page.fill('#f-company', company);
+      await page.fill('#f-email', email);
+      await page.fill('#f-more', more);
+    };
     await send.click();
+    assert.deepEqual(await page.evaluate(() => window.drafts), []);
+    await fill();
+    await send.click();
+    const draft = new URL(await page.evaluate(() => window.drafts[0]));
+    assert.equal(draft.protocol, 'mailto:');
+    assert.equal(draft.pathname, 'contact@modelutility.com');
+    assert.equal(draft.searchParams.get('subject'), 'Pilot request — ' + company);
+    const body = draft.searchParams.get('body');
+    assert.equal(body, ['Name: ' + name, 'Lab or company: ' + company, 'Work email: ' + email, '', more].join('\n').replaceAll('\n', '\r\n'));
+    assert.equal(await page.inputValue('#f-more'), more);
+    assert.match(await status.innerText(), /Send the draft/);
+    assert.deepEqual(await page.evaluate(checkLayout), [], 'after opening a draft');
+    await copy.click();
+    assert.equal(await page.evaluate(() => window.copied), body);
+    await page.evaluate(() => { window.denyCopy = true; });
+    await copy.click();
+    const manual = page.getByLabel('Pilot request to copy');
+    assert.equal(await manual.inputValue(), body.replaceAll('\r\n', '\n'));
+    const long = 'A long request. '.repeat(200);
+    await page.fill('#f-more', long);
+    await send.click();
+    assert.ok((await manual.inputValue()).endsWith(long.trim()));
+    assert.equal(await page.evaluate(() => window.drafts.length), 1);
     assert.equal(requests.length, 0);
-    await page.fill('#f-name', 'Example');
-    await page.fill('#f-company', 'Test');
-    await page.fill('#f-email', 'test@example.test');
+
+    // A configured sender must acknowledge the request before any fields are cleared.
+    automatic = true;
+    await page.reload();
+    await fill();
     await send.click();
-    await page.getByRole('status').filter({ hasText: 'Try again' }).waitFor();
-    assert.equal(await page.inputValue('#f-email'), 'test@example.test');
+    await status.filter({ hasText: 'No confirmation' }).waitFor();
     assert.deepEqual(await page.evaluate(checkLayout), [], 'after a failed request');
+    assert.equal(await page.inputValue('#f-email'), email);
     await send.click();
-    await page.getByRole('status').filter({ hasText: 'Thank you' }).waitFor();
+    assert.equal(await page.evaluate(() => window.drafts.length), 1);
+    assert.equal(requests.length, 1);
+    await page.reload();
+    await fill();
+    await send.click();
+    await status.filter({ hasText: 'Thank you' }).waitFor();
     assert.equal(requests.length, 2);
-    assert.equal(requests[1]._replyto, 'test@example.test');
+    assert.deepEqual(requests[1], { _honey: '', name, company, email, more });
     assert.equal(await page.inputValue('#f-email'), '');
     assert.deepEqual(await page.evaluate(checkLayout), [], 'after a successful request');
     await page.locator('.foot .mark').click();

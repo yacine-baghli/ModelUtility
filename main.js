@@ -3,46 +3,90 @@
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
-  /* request a pilot: the form's data-endpoint emails each request to contact@modelutility.com
-     (FormSubmit's relay; tools/pilot-form.gs is a Gmail alternative). The visitor's email app is never opened. */
   const form = document.querySelector('.pilot-form');
   if (form) {
-    const status = form.querySelector('.pilot-status'), button = form.querySelector('button[type="submit"]');
-    const to = 'contact@modelutility.com';
+    const status = document.querySelector('.pilot-status');
+    const submit = form.querySelector('[type="submit"]');
+    const copy = form.querySelector('.pilot-copy');
+    const address = new URL(form.action).pathname;
+    let endpoint = form.dataset.endpoint;
+    const draftLabel = submit.textContent;
+    if (endpoint) submit.textContent = 'Request a pilot';
+    copy.hidden = Boolean(endpoint);
+
+    function request() {
+      if (!form.reportValidity()) return;
+      const data = new FormData(form);
+      if (data.get('_honey')) return;
+      const { name, company, email, more } = Object.fromEntries(data);
+      const subject = 'Pilot request — ' + company.trim();
+      const body = [
+        'Name: ' + name.trim(), 'Lab or company: ' + company.trim(),
+        'Work email: ' + email.trim(), '', more.trim(),
+      ].join('\n').trim().replace(/\r?\n/g, '\r\n');
+      return { data, subject, body };
+    }
+
+    function showText(body) {
+      const text = document.createElement('textarea');
+      text.readOnly = true;
+      text.value = body;
+      text.setAttribute('aria-label', 'Pilot request to copy');
+      status.replaceChildren('Copy this into an email to ' + address + '.', text);
+      text.focus();
+      text.select();
+    }
+
+    copy.addEventListener('click', async () => {
+      const draft = request();
+      if (!draft) return;
+      try {
+        await navigator.clipboard.writeText(draft.body);
+        status.textContent = 'Copied. Paste into your email.';
+      } catch {
+        showText(draft.body);
+      }
+    });
+
+    form.addEventListener('input', () => { status.textContent = ''; });
     form.addEventListener('submit', async e => {
       e.preventDefault();
-      if (button.disabled) return;
-      const d = Object.fromEntries(new FormData(form));
-      if (d._honey) return;                                // the hidden field: only robots fill it in
-      const endpoint = form.dataset.endpoint;
-      if (!endpoint) { status.textContent = `Please write to ${to}.`; return; }
+      if (submit.disabled) return;
+      const draft = request();
+      if (!draft) return;
+
+      // A draft still requires the visitor to press Send in their email app.
+      if (!endpoint) {
+        const link = document.createElement('a');
+        link.href = 'mailto:' + address + '?subject=' + encodeURIComponent(draft.subject)
+          + '&body=' + encodeURIComponent(draft.body);
+        if (link.href.length > 2000) return showText(draft.body);
+        status.textContent = 'Send the draft in your email app.';
+        document.body.append(link);
+        link.click();
+        link.remove();
+        return;
+      }
+
       const controller = new AbortController();
-      const { signal } = controller;
       const timeout = setTimeout(() => controller.abort(), 20_000);
       status.textContent = 'Sending…';
-      button.disabled = true;
+      submit.disabled = true;
       try {
-        let r;
-        if (endpoint.includes('script.google.com')) {      // the Gmail script reads a plain form post
-          r = await fetch(endpoint, { method: 'POST', signal, body: new URLSearchParams(new FormData(form)) });
-        } else {
-          r = await fetch(endpoint, {
-            method: 'POST', signal, headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-            body: JSON.stringify({
-              Name: d.name, Company: d.company, 'Work email': d.email, 'Tell us more': d.more || '-',
-              _replyto: d.email, _subject: `Pilot request: ${d.company}`, _template: 'table', _captcha: 'false',
-            }),
-          });
-        }
-        const answer = await r.json().catch(() => ({}));
-        if (!r.ok || !(answer.ok === true || answer.success === true || answer.success === 'true')) throw new Error(answer.message || answer.error || String(r.status));
+        const response = await fetch(endpoint, {
+          method: 'POST', signal: controller.signal, body: new URLSearchParams(draft.data),
+        });
+        if (!response.ok || (await response.json()).ok !== true) throw new Error('Delivery not confirmed');
         form.reset();
         status.textContent = 'Request sent. Thank you.';
       } catch {
-        status.textContent = signal.aborted ? 'No response. Try again.' : 'Couldn’t send. Try again.';
+        endpoint = null;
+        submit.textContent = draftLabel;
+        copy.hidden = false;
+        status.textContent = 'No confirmation. Send by email.';
       } finally {
         clearTimeout(timeout);
-        button.disabled = false;
+        submit.disabled = false;
       }
     });
   }
